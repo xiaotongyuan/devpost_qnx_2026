@@ -12,6 +12,8 @@ QNX-vNPU-Gen makes that evolving HW/SW contract data:
 - a handwritten, user-owned behavioral model per chip supplies the device's compute behavior, so changing a kernel never means regenerating;
 - one handwritten Resource Manager core and one `libvnpu` API run unchanged across generated chips.
 
+For chip-interface changes, only edits to `spec.json` or `recipe.json` require regeneration; edits to handwritten models or runtime code do not.
+
 This is a pre-silicon **software functional model**. It does not verify RTL, timing, silicon, or performance.
 
 ## How the system fits together
@@ -22,11 +24,12 @@ This is a pre-silicon **software functional model**. It does not verify RTL, tim
 flowchart LR
     Spec["spec.json<br/>HW register contract"] --> Gen["gen_vchip.py<br/>validate and generate"]
     Recipe["recipe.json<br/>SW programming recipe"] --> Gen
-    Gen --> Qemu["QEMU device shell<br/>+ hw_defs header"]
-    Gen --> Backend["QNX backend tables"]
-    Gen --> Manifest["manifest<br/>contract IDs"]
+    Gen --> SwGen["SW side<br/>generated backend + devctl"]
+    Core["handwritten<br/>Resource Manager core + libvnpu"] --> Software["QNX driver + application API"]
+    SwGen --> Software
+    Gen --> HwGen["HW side<br/>generated vNPU shell + header"]
     Model["handwritten<br/>behavioral model"] --> Device["QEMU vNPU"]
-    Qemu --> Device
+    HwGen --> Device
 ```
 
 ### Runtime flow
