@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.1",
+  "profile_name": "tiny_mlp",
+  "device_node": "/dev/vnpu_mlp0",
+  "description": "Doorbell programming for logical NOP, INT8_DOT, RELU, and MATMUL_4X4 on tiny_mlp. Operations share the doorbell template; write_hw_op binds operation.hw_op.",
+  "templates": {
+    "doorbell": {
+      "steps": [
+        { "action": "write_hw_op", "register": "REG_OPCODE" },
+        { "action": "write_arg", "register": "REG_IN_A", "arg": "src_a" },
+        { "action": "write_arg", "register": "REG_IN_B", "arg": "src_b" },
+        { "action": "write_arg", "register": "REG_OUT", "arg": "dst" },
+        { "action": "write_arg", "register": "REG_LEN", "arg": "len" },
+        { "action": "set_bits", "register": "REG_CMD", "bits": ["CTRL_START"] },
+        { "action": "poll_any", "register": "REG_STATE", "bits": ["STAT_DONE", "STAT_ERR"], "max_iterations": 10000 },
+        { "action": "read_result", "register": "REG_STATE", "result": "status" },
+        { "action": "read_result", "register": "REG_TICKS", "result": "cycles" },
+        { "action": "end" }
+      ]
+    }
+  },
+  "lifecycle": {
+    "probe": [
+      { "action": "read_expect", "register": "REG_MAGIC", "mask": "0xFFFFFFFF", "expected": "default" },
+      { "action": "end" }
+    ],
+    "init": [],
+    "reset": [
+      { "action": "set_bits", "register": "REG_CMD", "bits": ["CTRL_RESET"] },
+      { "action": "end" }
+    ],
+    "shutdown": [
+      { "action": "set_bits", "register": "REG_CMD", "bits": ["CTRL_RESET"] },
+      { "action": "end" }
+    ]
+  },
+  "operations": [
+    {
+      "logical_op": "NOP",
+      "hw_op": "OP_NOP",
+      "template": "doorbell"
+    },
+    {
+      "logical_op": "INT8_DOT",
+      "hw_op": "OP_INT8_DOT_PRODUCT",
+      "template": "doorbell"
+    },
+    {
+      "logical_op": "RELU",
+      "hw_op": "OP_RELU",
+      "template": "doorbell"
+    },
+    {
+      "logical_op": "MATMUL_4X4",
+      "hw_op": "OP_MATMUL_4X4",
+      "template": "doorbell"
+    }
+  ]
+}

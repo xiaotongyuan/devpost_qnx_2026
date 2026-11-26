@@ -1,0 +1,44 @@
+{
+  "schema_version": "2.0",
+  "profile_name": "h20_lite_async",
+  "device_node": "/dev/vnpu0",
+  "description": "Descriptor submission with MSI completion on h20_lite. write_descriptor binds operation.hw_op and replaces the operand register writes.",
+  "templates": {
+    "submit": {
+      "steps": [
+        { "action": "write_descriptor", "register": "REG_DESC_OFF" },
+        { "action": "set_bits", "register": "REG_CTRL", "bits": ["CTRL_START"] },
+        { "action": "wait_irq", "register": "REG_IRQ_STATUS", "bits": ["IRQ_DONE", "IRQ_ERR"], "timeout_ms": 1000 },
+        { "action": "read_result", "register": "REG_STATUS", "result": "status" },
+        { "action": "read_result", "register": "REG_EXEC_CYCLES", "result": "cycles" },
+        { "action": "end" }
+      ]
+    }
+  },
+  "lifecycle": {
+    "probe": [
+      { "action": "read_expect", "register": "REG_DEV_ID", "mask": "0xFFFFFFFF", "expected": "default" },
+      { "action": "end" }
+    ],
+    "init": [
+      { "action": "write_imm", "register": "REG_IRQ_STATUS", "value": "0x3" },
+      { "action": "set_bits", "register": "REG_CTRL", "bits": ["CTRL_IRQ_EN"] },
+      { "action": "end" }
+    ],
+    "reset": [
+      { "action": "set_bits", "register": "REG_CTRL", "bits": ["CTRL_RESET"] },
+      { "action": "end" }
+    ],
+    "shutdown": [
+      { "action": "clear_bits", "register": "REG_CTRL", "bits": ["CTRL_IRQ_EN"] },
+      { "action": "set_bits", "register": "REG_CTRL", "bits": ["CTRL_RESET"] },
+      { "action": "end" }
+    ]
+  },
+  "operations": [
+    { "logical_op": "NOP", "hw_op": "OP_NOP", "template": "submit" },
+    { "logical_op": "INT8_DOT", "hw_op": "OP_INT8_DOT_PRODUCT", "template": "submit" },
+    { "logical_op": "RELU", "hw_op": "OP_RELU", "template": "submit" },
+    { "logical_op": "MATMUL_4X4", "hw_op": "OP_MATMUL_4X4", "template": "submit" }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "combined_backend_id": "09fa238cc4418357da02cfaac8d820f33b6a87fb472ff6894c533193236676fd",
+  "device": {
+    "chip_name": "VNPU_H20_LITE",
+    "device_id": "0x8020",
+    "device_node": "/dev/vnpu0",
+    "qemu_device_name": "vnpu-pci",
+    "vendor_id": "0x1234"
+  },
+  "generated_outputs": [
+    "chips/h20_lite/generated/manifest.json",
+    "qemu/device/generated/vnpu_h20_lite.c",
+    "qemu/device/generated/vnpu_h20_lite_hw_defs.h",
+    "qnx/driver/generated/h20_lite_backend.c",
+    "qnx/driver/generated/h20_lite_backend.h",
+    "qnx/driver/generated/h20_lite_devctl.h",
+    "qnx/driver/vnpu_devctl.h"
+  ],
+  "generator_version": "4.1",
+  "hardware_contract_id": "11c3698f537f91db42587ab10ac42a04e71e5eaabaf3c6ad3cead9aea4c190c9",
+  "recipe_profile_id": "1bdf4e353b091e7a94ea4cd9e1fb64662bd251106edf0b0f4d58711570dab583",
+  "recipe_schema_version": "2.0",
+  "schema_version": "3.0",
+  "source_recipe": "chips/h20_lite/recipe.json",
+  "source_spec": "chips/h20_lite/spec.json"
+}

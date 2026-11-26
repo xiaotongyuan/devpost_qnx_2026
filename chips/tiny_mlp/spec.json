@@ -1,0 +1,38 @@
+{
+  "schema_version": "2.0",
+  "chip_name": "VNPU_TINY_MLP",
+  "qemu_device_name": "vnpu-tiny-mlp",
+  "description": "Compact 4 MiB SRAM tensor endpoint with shuffled offsets and shifted bitfields",
+  "pcie": {
+    "vendor_id": "0x1234",
+    "device_id": "0x8030",
+    "revision_id": "0x02",
+    "bar0_mmio_size_bytes": 4096,
+    "bar2_vram_size_mb": 4,
+    "msi": { "enabled": false, "vectors": 1 }
+  },
+  "compute_arch": {
+    "mac_units": 64,
+    "clock_mhz": 800,
+    "supported_ops": [
+      { "name": "OP_NOP", "code": "0x00", "kernel": "nop" },
+      { "name": "OP_INT8_DOT_PRODUCT", "code": "0x10", "kernel": "int8_dot" },
+      { "name": "OP_RELU", "code": "0x20", "kernel": "int8_relu" },
+      { "name": "OP_MATMUL_4X4", "code": "0x30", "kernel": "int8_matmul_4x4" }
+    ]
+  },
+  "registers": [
+    { "name": "REG_MAGIC",    "offset": "0x00", "access": "RO", "default": "0x544D4C50", "role": "id",     "desc": "Chip ID ('TMLP')" },
+    { "name": "REG_CMD",      "offset": "0x04", "access": "RW", "default": "0x00000000", "role": "ctrl",   "desc": "Doorbell & Reset",
+      "bits": { "CTRL_RESET": 0, "CTRL_IRQ_EN": 1, "CTRL_START": 4 } },
+    { "name": "REG_STATE",    "offset": "0x08", "access": "RO", "default": "0x00000000", "role": "status", "desc": "Engine Status",
+      "bits": { "STAT_BUSY": 0, "STAT_ERR": 4, "STAT_DONE": 8 } },
+    { "name": "REG_OPCODE",   "offset": "0x10", "access": "RW", "default": "0x00000000", "role": "opcode", "desc": "Active Opcode" },
+    { "name": "REG_LEN",      "offset": "0x14", "access": "RW", "default": "0x00000000", "role": "len",    "desc": "Element Count" },
+    { "name": "REG_IN_A",     "offset": "0x20", "access": "RW", "default": "0x00000000", "role": "src_a",  "desc": "BAR2 Offset Input A" },
+    { "name": "REG_IN_B",     "offset": "0x24", "access": "RW", "default": "0x00000000", "role": "src_b",  "desc": "BAR2 Offset Input B" },
+    { "name": "REG_OUT",      "offset": "0x28", "access": "RW", "default": "0x00000000", "role": "dst",    "desc": "BAR2 Offset Output" },
+    { "name": "REG_TICKS",    "offset": "0x2C", "access": "RO", "default": "0x00000000", "role": "cycles", "desc": "Simulated Cycles" },
+    { "name": "REG_SCRATCH0", "offset": "0x30", "access": "RW", "default": "0xCAFE0000", "role": "gp_rw",  "desc": "Driver Scratchpad 0" }
+  ]
+}

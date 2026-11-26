@@ -1,0 +1,74 @@
+# ---------------------------------------------------------------------------
+# QNX SDP, QEMU source/build, and licenses must never be committed.
+# Keep them OUTSIDE this repository (beside it, as the docs describe).
+# ---------------------------------------------------------------------------
+qnxsdp-*/
+qnx-sdp*/
+qnx*-sdp*/
+.qnx/
+*.lic
+*.lck
+licenses/
+qemu-*/
+qemu/build/
+qemu/src/
+
+# Build outputs: objects, libraries, images, symbol files, cross-compiled binaries
+*.o
+*.obj
+*.a
+*.so
+*.so.*
+*.dll
+*.exe
+*.elf
+*.sym
+*.map
+*.ifs
+*.img
+*.iso
+*.bin
+*.qcow2
+qnx/image/*
+!qnx/image/*.build
+!qnx/image/*.cfg
+!qnx/image/NOTES.md
+build/
+out/
+
+# Per-chip generated directories hold only manifest.json. The canonical
+# QEMU device and hardware header live in qemu/device/generated/ and are
+# committed so a fresh clone passes generate --check.
+chips/*/generated/*
+!chips/*/generated/manifest.json
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Logs, caches, temporary and demo artifacts
+*.log
+*.tmp
+*.bak
+*.orig
+.cache/
+tmp/
+demo/out/
+demo/recordings/
+demo/artifacts/
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.cast
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+.env

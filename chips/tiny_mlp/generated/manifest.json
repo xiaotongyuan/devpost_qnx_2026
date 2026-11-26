@@ -1,0 +1,25 @@
+{
+  "combined_backend_id": "1790a117d62de984604a409044f5728c1284076c7967975f56e4ff440fb6f5af",
+  "device": {
+    "chip_name": "VNPU_TINY_MLP",
+    "device_id": "0x8030",
+    "device_node": "/dev/vnpu_mlp0",
+    "qemu_device_name": "vnpu-tiny-mlp",
+    "vendor_id": "0x1234"
+  },
+  "generated_outputs": [
+    "chips/tiny_mlp/generated/manifest.json",
+    "qemu/device/generated/vnpu_tiny_mlp.c",
+    "qemu/device/generated/vnpu_tiny_mlp_hw_defs.h",
+    "qnx/driver/generated/tiny_mlp_backend.c",
+    "qnx/driver/generated/tiny_mlp_backend.h",
+    "qnx/driver/generated/tiny_mlp_devctl.h"
+  ],
+  "generator_version": "4.1",
+  "hardware_contract_id": "b0d9c627459996592e701474d68575ae2646acd182c671b31198811e55f18a31",
+  "recipe_profile_id": "d55f421b4b2ea36e2ba36f80f774c2816ae586ea49fb7702ab407157d8a1ddeb",
+  "recipe_schema_version": "1.1",
+  "schema_version": "2.0",
+  "source_recipe": "chips/tiny_mlp/recipe.json",
+  "source_spec": "chips/tiny_mlp/spec.json"
+}

@@ -1,0 +1,91 @@
+[search=${QNX_TARGET}/x86_64/sbin:${QNX_TARGET}/x86_64/usr/sbin:${QNX_TARGET}/x86_64/boot/sys:${QNX_TARGET}/x86_64/bin:${QNX_TARGET}/x86_64/usr/bin:${QNX_TARGET}/x86_64/lib:${QNX_TARGET}/x86_64/lib/dll:${QNX_TARGET}/x86_64/lib/dll/pci:${QNX_TARGET}/x86_64/usr/lib:.]
+
+[virtual=x86_64,multiboot] boot = {
+    startup-x86 -D 8250
+    PATH=/proc/boot:/bin:/usr/bin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib:/lib/dll:/lib/dll/pci procnto-smp-instr -v
+}
+
+[+script] startup-script = {
+    procmgr_symlink ../../proc/boot/ldqnx-64.so.2 /usr/lib/ldqnx-64.so.2
+    display_msg "=== Welcome to QNX 8.0 Virtual NPU Testbed ==="
+
+    devc-ser8250 -e -b 115200 &
+    waitfor /dev/ser1
+    reopen /dev/ser1
+
+    pci-server --config=/proc/boot/pci_server.cfg &
+    waitfor /dev/pci 10
+
+    display_msg "=== T-QNX-01 pci-tool ==="
+    pci-tool -V 0x1234 -D 0x8020 -v
+    pci-tool -V 0x1234 -D 0x8030 -v
+
+    PCI_HW_MODULE=/lib/dll/pci/pci_hw-Intel_x86.so
+    PCI_CAP_MODULE_DIR=/lib/dll/pci
+    vnpu-resmgr &
+    waitfor /dev/vnpu0 15
+    display_msg "T-QNX-02: /dev/vnpu0 ready"
+
+    vnpu-mlp-resmgr &
+    waitfor /dev/vnpu_mlp0 15
+    display_msg "T-QNX-05: /dev/vnpu_mlp0 ready"
+
+    display_msg "=== T-QNX-03 vnpu-test ==="
+    vnpu-test
+
+    display_msg "=== T-QNX-12 H20 cancel recovery ==="
+    vnpu-recovery-test
+
+    display_msg "=== T-QNX-06 vnpu-mlp-test ==="
+    vnpu-mlp-test
+
+    display_msg "=== T-QNX-07 generic client, same binary ==="
+    vnpu-client /dev/vnpu0
+    vnpu-client /dev/vnpu_mlp0
+
+    display_msg "=== lifecycle shutdown after client ==="
+    slay -Q -s SIGTERM vnpu-resmgr
+    slay -Q -s SIGTERM vnpu-mlp-resmgr
+    waitfor /tmp/vnpu-pci.shutdown 10
+    waitfor /tmp/vnpu-tiny-mlp.shutdown 10
+
+    display_msg "L3 done"
+
+    [+session] sh &
+}
+
+[type=link] /bin/sh=/proc/boot/ksh
+[type=link] /dev/console=/dev/ser1
+[type=link] /tmp=/dev/shmem
+
+[autoso=add]
+libc.so
+libpci.so
+pci-server
+
+[prefix=/lib/dll/pci]
+pci_hw-Intel_x86.so
+pci_server-buscfg-generic.so
+pci_cap-0x05.so
+pci_cap-0x10.so
+pci_cap-0x11.so
+pci_strings.so
+
+[prefix=/proc/boot]
+pci_server.cfg=pci_server.cfg
+ksh
+pidin
+pci-tool
+slay
+ldqnx-64.so.2
+devc-ser8250
+toybox
+vnpu-resmgr
+vnpu-mlp-resmgr
+vnpu-test
+vnpu-recovery-test
+vnpu-mlp-test
+vnpu-client
+[type=link] cat=toybox
+[type=link] ls=toybox
+[type=link] grep=toybox

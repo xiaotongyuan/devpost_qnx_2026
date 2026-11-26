@@ -1,0 +1,42 @@
+{
+  "schema_version": "3.0",
+  "chip_name": "VNPU_H20_LITE",
+  "qemu_device_name": "vnpu-pci",
+  "description": "h20_lite contract with BAR2 descriptor submission and MSI completion (QEMU/QNX behavior pending)",
+  "pcie": {
+    "vendor_id": "0x1234",
+    "device_id": "0x8020",
+    "revision_id": "0x01",
+    "bar0_mmio_size_bytes": 4096,
+    "bar2_vram_size_mb": 64,
+    "msi": { "enabled": true, "vectors": 1 }
+  },
+  "submission": {
+    "mode": "bar2_descriptor",
+    "descriptor": { "magic": "0x56444553", "version": 1 }
+  },
+  "completion": { "mode": "msi" },
+  "compute_arch": {
+    "mac_units": 256,
+    "clock_mhz": 1500,
+    "supported_ops": [
+      { "name": "OP_NOP", "code": "0x00", "kernel": "nop" },
+      { "name": "OP_INT8_DOT_PRODUCT", "code": "0x01", "kernel": "int8_dot" },
+      { "name": "OP_RELU", "code": "0x02", "kernel": "int8_relu" },
+      { "name": "OP_MATMUL_4X4", "code": "0x03", "kernel": "int8_matmul_4x4" }
+    ]
+  },
+  "registers": [
+    { "name": "REG_DEV_ID",      "offset": "0x00", "access": "RO",   "default": "0x20260820", "role": "id",          "desc": "Chip Hardware ID" },
+    { "name": "REG_ARCH_INFO",   "offset": "0x04", "access": "RO",   "default": "0x010005DC", "role": "info",        "desc": "Upper16: MACs(256), Lower16: MHz(1500)" },
+    { "name": "REG_CTRL",        "offset": "0x08", "access": "RW",   "default": "0x00000000", "role": "ctrl",        "desc": "Bit0: START, Bit1: RESET, Bit2: IRQ_EN",
+      "bits": { "CTRL_START": 0, "CTRL_RESET": 1, "CTRL_IRQ_EN": 2 } },
+    { "name": "REG_STATUS",      "offset": "0x0C", "access": "RO",   "default": "0x00000000", "role": "status",      "desc": "Bit0: BUSY, Bit1: DONE, Bit2: ERR",
+      "bits": { "STAT_BUSY": 0, "STAT_DONE": 1, "STAT_ERR": 2 } },
+    { "name": "REG_EXEC_CYCLES", "offset": "0x24", "access": "RO",   "default": "0x00000000", "role": "cycles",      "desc": "Simulated Hardware Execution Cycles" },
+    { "name": "REG_DESC_OFF",    "offset": "0x28", "access": "RW",   "default": "0x00000000", "role": "desc_offset", "desc": "BAR2 offset of the descriptor fetched on CTRL_START" },
+    { "name": "REG_DESC_LEN",    "offset": "0x30", "access": "RW",   "default": "0x00000000", "role": "desc_length", "desc": "Descriptor length in bytes (32)" },
+    { "name": "REG_IRQ_STATUS",  "offset": "0x2C", "access": "RW1C", "default": "0x00000000", "role": "irq_status",  "desc": "Bit0: IRQ_DONE, Bit1: IRQ_ERR (write 1 to clear)",
+      "bits": { "IRQ_DONE": 0, "IRQ_ERR": 1 } }
+  ]
+}
