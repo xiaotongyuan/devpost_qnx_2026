@@ -33,24 +33,88 @@ QEMU_DEFAULT = WORKSPACE / "qemu-8.2.2" / "build" / "qemu-system-x86_64"
 IMAGE = ROOT / "qnx" / "image"
 IFS = IMAGE / "qnx800.ifs"
 
-# Lines worth showing in a recording; the unittest assertions use the full log.
-DEMO_MARKERS = (
-    "1234/8020",
-    "1234/8030",
-    "PROBE PASS",
-    "ready contract=",
-    "TEST PASSED",
-    "UNSUPPORTED ENOTSUP NO-MMIO PASS",
-    "H20 DESCRIPTOR MSI PASS",
-    "TINY POLL PASS",
-    "MSI vector=",
-    "completion poll",
-    "VNPU CLIENT PASS",
-    "RECOVERY PASS",
-    "RECOVERY ALL PASS",
-    "SHUTDOWN PASS",
-    "L3 done",
-)
+def format_demo_markers(log: str) -> str:
+    """Two chip sections for the recording.
+
+    The guest log stays interleaved, and the driver still prefixes h20 with
+    vnpu-pci (that is the QEMU device name). This view renames that prefix
+    to vnpu-h20 and prints one chip at a time: probe, the four checked
+    tasks, MSI or poll, shutdown, TEST PASSED.
+    """
+    lines = [ln.strip() for ln in log.splitlines()]
+
+    def find(text: str) -> str | None:
+        for line in lines:
+            if line == text or line.startswith(text):
+                return line
+        return None
+
+    def tasks(node: str) -> list[str]:
+        prefix = f"task node={node} "
+        return [line[len(prefix):] for line in lines if line.startswith(prefix)]
+
+    def show(line: str | None) -> str | None:
+        if line is None:
+            return None
+        return line.replace("vnpu-pci:", "vnpu-h20:", 1)
+
+    h20_msi = show(find("vnpu-pci: MSI vector="))
+    desc = find("H20 DESCRIPTOR MSI PASS")
+    if h20_msi and desc:
+        length = re.search(r"desc_len=\d+", desc)
+        if length and length.group(0) not in h20_msi:
+            h20_msi = f"{h20_msi} {length.group(0)}"
+
+    def section(name: str, pci: str, probe: str, ready: str, node: str,
+                interrupt: str | None, shutdown: str, passed: str) -> list[str]:
+        out = [f"===== {name} ====="]
+        if any(pci in line for line in lines):
+            out.append(f"vid/did: {pci}")
+        shown = show(find(probe))
+        if shown:
+            out.append(shown)
+        shown = show(find(ready))
+        if shown:
+            out.append(shown)
+        out.extend(f"{name}: task {body}" for body in tasks(node))
+        if interrupt:
+            out.append(interrupt)
+        shown = show(find(shutdown))
+        if shown:
+            out.append(shown)
+        if find(passed):
+            out.append(f"{name}: TEST PASSED")
+        return out
+
+    h20 = section(
+        "vnpu-h20",
+        "1234/8020",
+        "vnpu-pci: PROBE PASS",
+        "vnpu-pci: /dev/vnpu0 ready",
+        "/dev/vnpu0",
+        h20_msi,
+        "vnpu-pci: SHUTDOWN PASS",
+        "TEST PASSED",
+    )
+    tiny = section(
+        "vnpu-tiny-mlp",
+        "1234/8030",
+        "vnpu-tiny-mlp: PROBE PASS",
+        "vnpu-tiny-mlp: /dev/vnpu_mlp0 ready",
+        "/dev/vnpu_mlp0",
+        find("vnpu-tiny-mlp: completion poll"),
+        "vnpu-tiny-mlp: SHUTDOWN PASS",
+        "MLP TEST PASSED",
+    )
+    parts: list[str] = []
+    welcome = find("=== Welcome to QNX 8.0")
+    if welcome:
+        parts.append(welcome)
+        parts.append("")
+    parts.extend(h20 + [""] + tiny)
+    if any(line == "L3 done" for line in lines):
+        parts.extend(["", "L3 done"])
+    return "\n".join(parts)
 
 
 def print_guest_log(log: str) -> None:
@@ -60,9 +124,7 @@ def print_guest_log(log: str) -> None:
         print("===== end of guest log =====")
     elif os.environ.get("VNPU_L3_PRINT_MARKERS") == "1":
         print("\n===== QNX guest key markers =====")
-        for line in log.splitlines():
-            if any(marker in line for marker in DEMO_MARKERS):
-                print(line.rstrip())
+        print(format_demo_markers(log))
         print("===== end of markers =====")
     sys.stdout.flush()
 
@@ -417,6 +479,54 @@ class TestQnxGuest(unittest.TestCase):
             manifest = ROOT / "chips" / chip / "generated" / "manifest.json"
             expected = json.loads(manifest.read_text(encoding="utf-8"))
             self.assertIn(expected["combined_backend_id"], guest_ids, chip)
+
+
+class TestDemoMarkers(unittest.TestCase):
+    def test_two_chip_sections_in_lifecycle_order(self):
+        log = "\n".join([
+            "=== Welcome to QNX 8.0 Virtual NPU Testbed ===",
+            "\tvid/did: 1234/8020",
+            "\tvid/did: 1234/8030",
+            "vnpu-pci: PROBE PASS",
+            "vnpu-pci: MSI vector=256 attached",
+            "vnpu-pci: /dev/vnpu0 ready contract=ab",
+            "vnpu-tiny-mlp: PROBE PASS",
+            "vnpu-tiny-mlp: completion poll",
+            "vnpu-tiny-mlp: /dev/vnpu_mlp0 ready contract=cd",
+            "H20 DESCRIPTOR MSI PASS desc_off=0x3fff000 desc_len=32 irq_status=0x0",
+            "TEST PASSED",
+            "task node=/dev/vnpu0 NOP",
+            "task node=/dev/vnpu0 INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10",
+            "task node=/dev/vnpu_mlp0 NOP",
+            "task node=/dev/vnpu_mlp0 INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10",
+            "MLP TEST PASSED",
+            "vnpu-pci: SHUTDOWN PASS",
+            "vnpu-tiny-mlp: SHUTDOWN PASS",
+            "L3 done",
+        ])
+        text = format_demo_markers(log)
+        h20 = text.index("===== vnpu-h20 =====")
+        tiny = text.index("===== vnpu-tiny-mlp =====")
+        self.assertLess(text.index("=== Welcome to QNX 8.0 Virtual NPU Testbed ==="), h20)
+        self.assertLess(h20, tiny)
+        self.assertNotIn("vnpu-pci:", text)
+        for name, later in (
+            ("===== vnpu-h20 =====", "vid/did: 1234/8020"),
+            ("vid/did: 1234/8020", "vnpu-h20: PROBE PASS"),
+            ("vnpu-h20: PROBE PASS", "vnpu-h20: /dev/vnpu0 ready contract=ab"),
+            ("vnpu-h20: /dev/vnpu0 ready contract=ab", "vnpu-h20: task NOP"),
+            ("vnpu-h20: task NOP", "vnpu-h20: task INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10"),
+            ("vnpu-h20: task INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10",
+             "vnpu-h20: MSI vector=256 attached desc_len=32"),
+            ("vnpu-h20: MSI vector=256 attached desc_len=32", "vnpu-h20: SHUTDOWN PASS"),
+            ("vnpu-h20: SHUTDOWN PASS", "vnpu-h20: TEST PASSED"),
+            ("===== vnpu-tiny-mlp =====", "vnpu-tiny-mlp: task NOP"),
+            ("vnpu-tiny-mlp: completion poll", "vnpu-tiny-mlp: SHUTDOWN PASS"),
+            ("vnpu-tiny-mlp: SHUTDOWN PASS", "vnpu-tiny-mlp: TEST PASSED"),
+        ):
+            self.assertLess(text.index(name), text.index(later), (name, later))
+        self.assertLess(text.index("vnpu-h20: TEST PASSED"), tiny)
+        self.assertNotIn("task node=", text)
 
 
 def main() -> None:

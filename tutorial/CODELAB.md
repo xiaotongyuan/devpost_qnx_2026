@@ -1,6 +1,8 @@
-# Quickstart: run a generated vNPU with QNX
+# Experiment 2: run both chips, then change one number
 
-This guide takes the two shipped chip contracts through generation, QEMU installation, and an optional QNX boot. It is for running the existing demo, not for testing the generator itself.
+Follow this file from the first command. It is a complete second experiment. You do not need [`DEMO.md`](DEMO.md) first. If you already finished that file, start again here anyway: the install commands are safe to repeat. The part `DEMO.md` does not contain is sections 3 and 4.
+
+You are done when section 4 restores a clean tree and section 6 prints `TEST PASSED` for both chips.
 
 To define or modify a chip, use [`AUTHORING.md`](AUTHORING.md). For test ownership and failure diagnosis, use [`../tests/PLAN.md`](../tests/PLAN.md).
 
@@ -23,13 +25,13 @@ The same handwritten Resource Manager core, library, and client are used for bot
 
 ## Prerequisites
 
-The first stage needs:
+Finish the lab with all three. The commands are in the section that uses them.
 
-- Python 3.10 or newer;
-- `gcc`;
-- `git`.
+- Host, sections 1 to 4: Python 3.10 or newer, `gcc`, and `git`. No extra Python package.
+- QEMU, section 5: QEMU 8.2.2 source, `ninja`, and the libraries that `configure` reports as missing.
+- Guest, section 6: a licensed QNX SDP 8.0, installed for your user. The SDP provides the cross compiler and `mkifs`.
 
-The optional QEMU stage needs a QEMU 8.2.2 source tree and build dependencies. The optional QNX stage needs your own licensed QNX SDP 8.0 installation.
+If you have no QEMU tree, stop after section 4. The recipe change is done, and the guest boot is not. If you have QEMU but no SDP, stop after section 5.
 
 Keep external software beside this repository by default:
 
@@ -117,9 +119,36 @@ cat chips/tiny_mlp/generated/manifest.json
 
 The manifest's hardware, recipe, and combined IDs identify the exact contract used by the generated backend.
 
-## 4. Build QEMU with the generated shells and models
+## 4. Change one recipe number, then put it back
 
-Skip this section if you only want the host workflow.
+In `chips/tiny_mlp/recipe.json`, the `doorbell` template polls `REG_STATE` with `"max_iterations": 10000`. Change `10000` to `20000`.
+
+```bash
+python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json --check
+```
+
+This prints `[STALE] generated outputs differ`. The recipe changed, and the committed backend has not.
+
+```bash
+python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json
+git diff -- chips/tiny_mlp/generated/manifest.json
+```
+
+In the manifest, `recipe_profile_id` and `combined_backend_id` change. `hardware_contract_id` stays the same. `qemu/device/generated/vnpu_tiny_mlp.c` and `vnpu_tiny_mlp_hw_defs.h` stay the same, because the hardware spec did not change.
+
+Change `20000` back to `10000`, then:
+
+```bash
+python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json
+python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json --check
+git status --short
+```
+
+`--check` prints `[OK] generated outputs are current for chips/tiny_mlp/spec.json`, and `git status` shows nothing. Leave the tree like that before you continue.
+
+## 5. Build QEMU with the generated shells and models
+
+Section 6 boots this QEMU. Stop here only if you have no QEMU 8.2.2 source tree.
 
 Install the generated shells and the handwritten models into a QEMU 8.2.2 tree:
 
@@ -153,54 +182,61 @@ scripts/run_demo.sh --l2
 
 This qtest-based check (54 tests: 45 for `h20_lite`, 9 for `tiny_mlp`) exercises PCI discovery, register behavior, BAR2 SRAM, descriptor validation, asynchronous execution, MSI delivery, and the modeled operations. Detailed commands and expectations are in [`../tests/PLAN.md`](../tests/PLAN.md).
 
-## 5. Boot the QNX demo
+## 6. Boot the QNX demo
 
-Skip this section if you do not have a licensed QNX SDP 8.0 installation.
+This is the guest half of the lab. Stop here only if you do not have a licensed QNX SDP 8.0.
 
-The automated route builds both Resource Managers and clients, creates an IFS, boots QNX with both vNPU PCI devices, and checks the serial log:
+The command builds both Resource Managers and clients, creates an IFS, boots QNX with both vNPU PCI devices, and checks the serial log:
 
 ```bash
-QNX_SDP=../qnxsdp-8.0.6 \
-QEMU=../qemu-8.2.2/build/qemu-system-x86_64 \
+export QNX_SDP=../qnxsdp-8.0.6
+export QEMU=../qemu-8.2.2/build/qemu-system-x86_64
 python3 tests/qnx/test_l3.py --print-markers
 ```
 
-The important output is:
+The important output is two sections. `vnpu-h20` is the on-screen name; the QEMU device and the raw driver log still say `vnpu-pci`.
 
 ```text
-vnpu-pci: PROBE PASS
-vnpu-pci: MSI vector=256 attached
-vnpu-pci: /dev/vnpu0 ready contract=<64 hex>
+=== Welcome to QNX 8.0 Virtual NPU Testbed ===
+
+===== vnpu-h20 =====
+vid/did: 1234/8020
+vnpu-h20: PROBE PASS
+vnpu-h20: /dev/vnpu0 ready contract=<64 hex>
+vnpu-h20: task NOP
+vnpu-h20: task INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10
+vnpu-h20: task RELU [ff,00,02,fd] -> [00,00,02,00]
+vnpu-h20: task MATMUL_4X4 identity * [1..16] = [1..16]
+vnpu-h20: MSI vector=256 attached desc_len=32
+vnpu-h20: SHUTDOWN PASS
+vnpu-h20: TEST PASSED
+
+===== vnpu-tiny-mlp =====
+vid/did: 1234/8030
 vnpu-tiny-mlp: PROBE PASS
-vnpu-tiny-mlp: completion poll
 vnpu-tiny-mlp: /dev/vnpu_mlp0 ready contract=<64 hex>
-H20 DESCRIPTOR MSI PASS desc_off=0x3fff000 desc_len=32 irq_status=0x0
-TEST PASSED
-TINY POLL PASS
-MLP TEST PASSED
-vnpu-pci: RECOVERY PASS reason=timeout
-H20 TIMEOUT RECOVERY PASS waited_ms=<n>
-vnpu-pci: RECOVERY PASS reason=unblock
-H20 UNBLOCK RECOVERY PASS interrupted_ms=<n>
-vnpu-pci: RECOVERY PASS reason=close
-H20 CLIENT-DEATH RECOVERY PASS
-H20 RECOVERY ALL PASS
-VNPU CLIENT PASS node=/dev/vnpu0 ops=NOP,INT8_DOT,RELU,MATMUL_4X4 caps=0xf contract=<64 hex> status=0x1
-VNPU CLIENT PASS node=/dev/vnpu_mlp0 ops=NOP,INT8_DOT,RELU,MATMUL_4X4 caps=0xf contract=<64 hex> status=0x1
-vnpu-pci: SHUTDOWN PASS
+vnpu-tiny-mlp: task NOP
+vnpu-tiny-mlp: task INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10
+vnpu-tiny-mlp: task RELU [ff,00,02,fd] -> [00,00,02,00]
+vnpu-tiny-mlp: task MATMUL_4X4 identity * [1..16] = [1..16]
+vnpu-tiny-mlp: completion poll
 vnpu-tiny-mlp: SHUTDOWN PASS
+vnpu-tiny-mlp: TEST PASSED
 ```
 
 These lines demonstrate that:
 
 - QNX discovered both PCI devices;
 - each generated backend completed its lifecycle recipe;
-- `h20_lite` submitted through the BAR2 descriptor and completed with one MSI vector, while `tiny_mlp` completed by polling;
-- a cancelled in-flight `h20_lite` job (timeout, signal, or a killed client) makes the Resource Manager reset and re-init the device before the next command — each cancel prints `vnpu-pci: RECOVERY PASS reason=...` (`close` or `unblock` for a killed client) and the next ordinary submit succeeds;
-- the same `vnpu-client` binary used the same `libvnpu` API and ran all four logical operations on both device nodes (`caps=0xf` on each);
+- `h20_lite` submitted through a 32-byte BAR2 descriptor and completed with one MSI vector, while `tiny_mlp` completed by polling;
+- the same `vnpu-client` binary ran the same four checked operations on both device nodes;
 - each runtime contract ID matches its generated manifest.
 
-To build and boot manually:
+`python3 tests/qnx/test_l3.py --print-log` prints the raw serial log. There the h20 driver lines still start with `vnpu-pci:`, and a cancelled in-flight `h20_lite` job (timeout, signal, or a killed client) prints `vnpu-pci: RECOVERY PASS reason=...` (`close` or `unblock` for a killed client) before the next ordinary submit succeeds.
+
+The lab is done when both sections above print `TEST PASSED` and section 4 left `git status` empty.
+
+The same boot, written out as a QEMU command. You do not need to run this if the command above already passed:
 
 ```bash
 source ../qnxsdp-8.0.6/qnxsdp-env.sh
@@ -216,7 +252,7 @@ make -C qnx/driver
 
 Use `-enable-kvm -cpu host` instead of `-cpu max` only when `/dev/kvm` is readable and writable. Exit QEMU with Ctrl-A, then X. More QNX image details are in [`../tests/qnx/README.md`](../tests/qnx/README.md).
 
-## 6. Where to go next
+## 7. Where to go next
 
 - Define a third chip or change an operation: [`AUTHORING.md`](AUTHORING.md).
 - Understand which suite owns a failure: [`../tests/PLAN.md`](../tests/PLAN.md).

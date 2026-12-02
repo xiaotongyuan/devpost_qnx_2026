@@ -44,7 +44,7 @@ Python 3.10+ and `gcc` are enough for input and generator-contract checks (L1). 
 - Tests are independent evidence. When a test fails after a generator change, first decide whether the generator or the expectation is wrong; do not edit the expectation just to turn the run green.
 - Golden headers in `tests/generator/golden/<chip>/vnpu_<chip>_hw_defs.h` change only on deliberate hardware changes. Review the diff against `qemu/device/generated/`, then copy the new file in.
 - New behaviour needs a test in the layer that can observe it (see `tests/PLAN.md`). New hardware rules also get an entry in `tools/feature_and_test.md`.
-- If a change alters guest-visible output, keep the markers the demo relies on: `PROBE PASS`, `MSI vector=`, `completion poll`, `H20 DESCRIPTOR MSI PASS`, `TINY POLL PASS`, `RECOVERY PASS`, `H20 RECOVERY ALL PASS`, `VNPU CLIENT PASS`, `SHUTDOWN PASS`, and the `contract=` IDs.
+- If a change alters guest-visible output, keep the markers the demo relies on: `PROBE PASS`, `MSI vector=`, `completion poll`, `H20 DESCRIPTOR MSI PASS`, `TINY POLL PASS`, `RECOVERY PASS`, `H20 RECOVERY ALL PASS`, `VNPU CLIENT PASS`, the `task node=` lines, `SHUTDOWN PASS`, and the `contract=` IDs. `--print-markers` groups them into a `vnpu-h20` section and a `vnpu-tiny-mlp` section; the raw driver prefix for h20 remains `vnpu-pci`.
 
 ## Style
 

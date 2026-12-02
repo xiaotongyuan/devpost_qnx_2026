@@ -57,9 +57,7 @@ venv/
 *.orig
 .cache/
 tmp/
-demo/out/
-demo/recordings/
-demo/artifacts/
+demo/
 *.mp4
 *.mov
 *.mkv

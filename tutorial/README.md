@@ -1,16 +1,18 @@
 # Tutorial paths
 
-Choose the task you want to complete.
+Two experiments. Each file starts from a clone and includes the host, QEMU, and QNX setup. Follow one file from top to bottom. You do not need the other file to finish.
 
-## Run the shipped demo
+## 1. Demo
 
-Start with [`CODELAB.md`](CODELAB.md).
+[`DEMO.md`](DEMO.md) is the run in the demo video: host check, QEMU with both devices, QNX 8.0 guest log. Stop when both sections print `TEST PASSED`.
 
-It takes the existing `h20_lite` and `tiny_mlp` inputs through generation, optional QEMU installation (generated shells plus handwritten models), and an optional QNX boot. The shortest path needs only Python 3.10+ and `gcc`.
+## 2. Codelab
+
+[`CODELAB.md`](CODELAB.md) is a separate file. Start at its first command, even if you already read `DEMO.md`. It repeats the setup, then changes one recipe number and puts it back.
 
 ## Define or modify a vNPU
 
-Use [`AUTHORING.md`](AUTHORING.md).
+Use [`AUTHORING.md`](AUTHORING.md) after either experiment.
 
 It explains ownership of `spec.json`, `recipe.json`, and the handwritten behavioral model, current schema limits, register and operation authoring, regeneration, contract IDs, and the additional integration work required for a new chip.
 

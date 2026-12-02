@@ -2,7 +2,7 @@
 
 This guide explains how to create or modify a chip definition, and write its behavioral model, inside the current BAR2 SRAM tensor-endpoint models: MMIO operand registers with polled completion (spec schema 2.0, recipe schema 1.1) or BAR2 descriptor submission with MSI completion (spec schema 3.0, recipe schema 2.0).
 
-Use [`CODELAB.md`](CODELAB.md) first if you only want to run the shipped demo. This guide changes source inputs, generated outputs, and the chip's handwritten behavioral model.
+To run the shipped demo, use [`DEMO.md`](DEMO.md). To run it and change one recipe number, use [`CODELAB.md`](CODELAB.md). This guide changes source inputs, generated outputs, and the chip's handwritten behavioral model.
 
 ## The two source inputs and one model
 
@@ -238,33 +238,7 @@ See [`../tests/PLAN.md`](../tests/PLAN.md) for which verification boundary owns 
 
 ## Safe practice change
 
-To learn the regeneration boundary without creating a chip, change the poll bound in `chips/tiny_mlp/recipe.json` from `10000` to `20000`.
-
-Then run:
-
-```bash
-python3 tools/gen_vchip.py validate --spec chips/tiny_mlp/spec.json
-python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json --check
-python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json
-git status --short
-```
-
-Expected effects:
-
-- the recipe changes;
-- the generated `tiny_mlp` backend changes;
-- the manifest changes;
-- `hardware_contract_id` stays unchanged;
-- `recipe_profile_id` and `combined_backend_id` change;
-- the generated QEMU shell and header stay unchanged, and no handwritten model changes.
-
-Restore the original value, regenerate, and require an empty `git status` before continuing:
-
-```bash
-python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json
-python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json --check
-git status --short
-```
+[`CODELAB.md`](CODELAB.md) section 4 is this exercise: change `max_iterations` in `chips/tiny_mlp/recipe.json` from `10000` to `20000`, regenerate, and put `10000` back. `recipe_profile_id` and `combined_backend_id` change. `hardware_contract_id`, the QEMU shell, and the hardware header do not. Finish with an empty `git status` before you keep any other edit.
 
 ## Programming-model roadmap
 

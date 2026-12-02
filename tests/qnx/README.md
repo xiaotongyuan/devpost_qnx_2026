@@ -14,7 +14,7 @@ python3 tests/qnx/test_l3.py --print-markers  # plus the key guest lines
 python3 tests/qnx/test_l3.py --print-log      # plus the full guest serial log
 ```
 
-`VNPU_L3_PRINT_MARKERS=1` and `VNPU_L3_PRINT_LOG=1` do the same through the environment. In marker mode the `make` / `mkifs` output is hidden unless a build step fails.
+`VNPU_L3_PRINT_MARKERS=1` and `VNPU_L3_PRINT_LOG=1` do the same through the environment. In marker mode the `make` / `mkifs` output is hidden unless a build step fails. The marker view prints two sections, `vnpu-h20` then `vnpu-tiny-mlp`, each in the order probe, task, MSI or poll, shutdown, TEST PASSED. `vnpu-h20` is that view's label; the driver log and the QEMU device name remain `vnpu-pci`. `--print-log` is the raw interleaved serial log.
 
 Manual run (after `source <sdp>/qnxsdp-env.sh`):
 

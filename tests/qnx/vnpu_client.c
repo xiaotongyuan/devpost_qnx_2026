@@ -119,6 +119,11 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    printf("task node=%s NOP\n", argv[1]);
+    printf("task node=%s INT8_DOT [1,2,3,4] dot [1,1,1,1] = %u\n", argv[1], result);
+    printf("task node=%s RELU [ff,00,02,fd] -> [%02x,%02x,%02x,%02x]\n",
+           argv[1], relu_out[0], relu_out[1], relu_out[2], relu_out[3]);
+    printf("task node=%s MATMUL_4X4 identity * [1..16] = [1..16]\n", argv[1]);
     printf("VNPU CLIENT PASS node=%s ops=NOP,INT8_DOT,RELU,MATMUL_4X4 caps=0x%llx "
            "contract=%s status=0x1\n",
            argv[1], (unsigned long long)caps.supported_ops, caps.contract_id);

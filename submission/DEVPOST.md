@@ -14,6 +14,7 @@ Write a chip spec and a driver recipe; get a QEMU PCIe device and a QNX Resource
 
 - Repository: https://github.com/xiaotongyuan/devpost_qnx_2026
 - Demo video (under 3 minutes): [PLACEHOLDER: demo video URL]
+- Demo steps, from clone to the QNX guest log: `tutorial/DEMO.md` in the repository
 - Quickstart: `tutorial/CODELAB.md` in the repository
 - Chip authoring guide: `tutorial/AUTHORING.md` in the repository
 
@@ -30,7 +31,7 @@ For each chip you write two files:
 
 `tools/gen_vchip.py` validates both, then generates a QEMU PCIe device shell with its hardware header, a per-chip QNX backend (a resolved descriptor and step table), and a manifest with three SHA-256 IDs: hardware contract, recipe profile, and combined backend. Each chip's compute behavior lives in a handwritten, user-owned QEMU model that the generator never touches.
 
-One handwritten QNX Resource Manager core, one `libvnpu` library, and one generic client run unchanged against every generated chip. The repository ships two deliberately different chips that read like two stages of one evolving contract. `tiny_mlp` is the early stage (spec schema 2.0, recipe schema 1.1): operands written straight to MMIO registers, completion polled. `h20_lite` is the late stage (spec schema 3.0, recipe schema 2.0): the driver fills a fixed 32-byte little-endian descriptor in a reserved BAR2 window, a `QEMUTimer` executes the operation asynchronously, and completion arrives as one MSI vector delivered to the driver as a `SIGEV_PULSE` with an asynchronous devctl reply. Lifecycle triggers, submission mode, and completion mode are orthogonal axes of the contract, not one enum. The two chips also differ in PCI IDs, register names and offsets, START/DONE bit positions, opcodes, BAR2 size, QEMU device name, and QNX node. In the demo, QNX 8.0 boots with both devices; each Resource Manager runs `probe`; the same `vnpu-client` binary runs all four logical operations (`NOP`, `INT8_DOT`, `RELU`, `MATMUL_4X4`) on `/dev/vnpu0` and `/dev/vnpu_mlp0` and reports `caps=0xf` on both; both print different combined backend IDs that match the generator's manifests; and each shuts down through its `shutdown` recipe.
+One handwritten QNX Resource Manager core, one `libvnpu` library, and one generic client run unchanged against every generated chip. The repository ships two different chips that read like two stages of one evolving contract. `tiny_mlp` is the early stage (spec schema 2.0, recipe schema 1.1): operands written straight to MMIO registers, completion polled. `h20_lite` is the late stage (spec schema 3.0, recipe schema 2.0): the driver fills a fixed 32-byte little-endian descriptor in a reserved BAR2 window, a `QEMUTimer` executes the operation asynchronously, and completion arrives as one MSI vector delivered to the driver as a `SIGEV_PULSE` with an asynchronous devctl reply. Lifecycle triggers, submission mode, and completion mode are orthogonal axes of the contract, not one enum. The two chips also differ in PCI IDs, register names and offsets, START/DONE bit positions, opcodes, BAR2 size, QEMU device name, and QNX node. In the demo, QNX 8.0 boots with both devices; each Resource Manager runs `probe`; the same `vnpu-client` binary runs all four logical operations (`NOP`, `INT8_DOT`, `RELU`, `MATMUL_4X4`) on `/dev/vnpu0` and `/dev/vnpu_mlp0` and reports `caps=0xf` on both; both print different combined backend IDs that match the generator's manifests; and each shuts down through its `shutdown` recipe.
 
 ## How we built it
 
@@ -62,7 +63,7 @@ One handwritten QNX Resource Manager core, one `libvnpu` library, and one generi
 
 - Splitting hardware facts from programming steps removes most of the duplicated editing in a bring-up flow.
 - Content-derived IDs make guest logs self-describing.
-- A deliberately small, closed programming model is easier to validate and to test than a general one.
+- A small, closed programming model is easier to validate and to test than a general one.
 - Test layers should fail independently; running QNX tests to "prove" a QEMU model hides bugs.
 
 ## What's next
@@ -101,10 +102,12 @@ QNX-vNPU-Gen is a developer tool: it removes the hand-copying between a hardware
 
 ### Best Codelab / Tutorial
 
-`tutorial/CODELAB.md` is a standalone path for running the shipped system:
+`tutorial/CODELAB.md` is a standalone path. It starts from clone and does not depend on `tutorial/DEMO.md`:
 
-- architecture, prerequisites, and the QNX license boundary;
-- host generation, optional QEMU integration, and optional QNX boot, each with expected output;
-- troubleshooting and task-oriented next steps.
+- host tools, a QEMU 8.2.2 tree, and a licensed QNX SDP 8.0, with the commands in the file;
+- generation, a change-and-restore of one recipe number, the QEMU build, and the QNX guest log, each with the output that means that step is done;
+- troubleshooting and where to go next.
 
-`tutorial/AUTHORING.md` separately teaches the two-input contract, register and recipe authoring, regeneration boundaries, contract IDs, and a safe change-and-restore exercise. `tutorial/README.md` routes readers by task instead of by test layer.
+`tutorial/DEMO.md` is the shorter video path: the same machines, stopping at the guest log, with no recipe edit.
+
+`tutorial/AUTHORING.md` separately teaches the two-input contract, register and recipe authoring, regeneration boundaries, and contract IDs. `tutorial/README.md` routes readers by task instead of by test layer.

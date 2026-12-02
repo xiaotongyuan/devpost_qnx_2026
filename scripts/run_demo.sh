@@ -157,8 +157,10 @@ if [ "$RUN_QNX" = 1 ]; then
             fi
         }
         expect 2 "PROBE PASS"
-        expect 2 "VNPU CLIENT PASS"
+        expect 2 "INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10"
         expect 2 "SHUTDOWN PASS"
+        expect 1 "vnpu-h20: MSI vector="
+        expect 1 "vnpu-tiny-mlp: completion poll"
         [ "$fail" = 0 ] || die "L3 finished without the expected guest markers (was it skipped?)"
         echo "PASS  L3 QNX guest"
     else

@@ -42,9 +42,8 @@ REQUIRED_FILES = [
     ".gitignore",
     "scripts/check_public_repo.py",
     "scripts/run_demo.sh",
-    "demo/DEMO_RUNBOOK.md",
-    "demo/VIDEO_SCRIPT.md",
     "tutorial/README.md",
+    "tutorial/DEMO.md",
     "tutorial/CODELAB.md",
     "tutorial/AUTHORING.md",
     "submission/DEVPOST.md",
@@ -79,6 +78,8 @@ MUST_BE_IGNORED = [
     "qemu-8.2.2/build/qemu-system-x86_64",
     "tools/__pycache__/x.cpython-312.pyc",
     "demo/out/session.log",
+    "demo/DEMO_RUNBOOK.md",
+    "demo/VIDEO_SCRIPT.md",
 ]
 
 # Fresh clones must contain these generated files, so gitignore must not hide them.

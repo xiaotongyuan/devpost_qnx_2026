@@ -16,6 +16,32 @@ For chip-interface changes, only edits to `spec.json` or `recipe.json` require r
 
 This is a pre-silicon **software functional model**. It does not verify RTL, timing, silicon, or performance.
 
+## Inputs and outputs
+
+Two files per chip:
+
+- `chips/<name>/spec.json`, owned by the hardware side: PCI identity, BAR sizes, registers, bitfields, opcodes, and how an operation is submitted and completed.
+- `chips/<name>/recipe.json`, owned by the software side: `probe`, `reset`, `init`, `shutdown`, and the logical operations. It names registers and bits. It does not repeat offsets or opcodes.
+
+`tools/gen_vchip.py` checks both, then writes a QEMU device shell and its header, a QNX backend and devctl header, and `chips/<name>/generated/manifest.json` with three contract IDs. The behavioral model and the Resource Manager core are not generated. The file-by-file list is below, after the demo.
+
+## Two experiments
+
+Demo video: [PLACEHOLDER: demo video URL]
+
+The video is the first experiment. Follow one file from top to bottom. Each file starts at clone and contains every install and the output that means you are done. You do not need the other file to finish the one you chose.
+
+- [`tutorial/DEMO.md`](tutorial/DEMO.md) — the video. Host check, QEMU with both devices, then the QNX 8.0 guest log.
+- [`tutorial/CODELAB.md`](tutorial/CODELAB.md) — the codelab. The same run from a fresh clone, then one recipe number changed and put back.
+
+Both files use software that is not in this repository. The commands are in the file, not here.
+
+- Host: `git`, Python 3.10 or newer, and `gcc`. One host-side test compiles `libvnpu`. There is no extra Python package.
+- QEMU: a QEMU 8.2.2 source tree, `ninja`, and the libraries that tree's `configure` step reports. The default path is `../qemu-8.2.2`.
+- Guest: a licensed QNX SDP 8.0. The SDP supplies the cross compiler and `mkifs`. The default path is `../qnxsdp-8.0.6`.
+
+Override either path with `QEMU` and `QNX_SDP`. [`tutorial/AUTHORING.md`](tutorial/AUTHORING.md) is the guide for defining your own vNPU, after either experiment.
+
 ## How the system fits together
 
 ### Generation flow
@@ -44,7 +70,7 @@ flowchart LR
 
 At startup the Resource Manager attaches the PCI function, maps its BARs, and executes `probe`, `reset`, and `init`. An application stages data in BAR2 SRAM and submits a logical operation through `libvnpu`. The generated backend translates that operation into resolved MMIO steps. The handwritten model for that chip executes the kernel behind the generated QEMU shell — on a virtual timer for `h20_lite`, within the START write for `tiny_mlp` — and the shell exposes status through the same register contract expected from later hardware. Completion reaches the driver by status polling or by a single MSI vector, whichever the chip's contract declares.
 
-## Inputs and outputs
+## File reference
 
 ### Inputs you edit
 
@@ -85,33 +111,6 @@ Generated files are committed for review and drift detection, but must not be ed
 
 `libvnpu` is part of the runtime product, not a generated artifact.
 
-## Five-minute demo
-
-Requirements: Python 3.10+ and `gcc`.
-
-```bash
-git clone https://github.com/xiaotongyuan/devpost_qnx_2026 qnx-vnpu-gen
-cd qnx-vnpu-gen
-scripts/run_demo.sh
-```
-
-This validates both shipped inputs, checks that committed generated files are current, and runs the host-side generator tests. No QEMU or QNX installation is required.
-
-To regenerate one chip:
-
-```bash
-python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json
-```
-
-`generate` validates `spec.json`, `recipe.json`, and their cross-references before writing anything. Use the standalone `validate` command while authoring for a fast input-only check, and use `generate --check` in review or CI to detect stale output:
-
-```bash
-python3 tools/gen_vchip.py validate --spec chips/tiny_mlp/spec.json
-python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json --check
-```
-
-Continue with [`tutorial/CODELAB.md`](tutorial/CODELAB.md) to build QEMU and boot QNX, or [`tutorial/AUTHORING.md`](tutorial/AUTHORING.md) to define your own vNPU.
-
 ## Create your own vNPU
 
 The shortest authoring loop is:
@@ -124,7 +123,15 @@ The shortest authoring loop is:
 6. Install the generated shell and the model into QEMU, rebuild it, and test the hardware behavior.
 7. Build the QNX image and run the unchanged client through `libvnpu`.
 
-The current generator deliberately supports a small, closed set of programming models over a single in-flight BAR2 SRAM tensor endpoint: MMIO operand registers with polled completion (spec schema 2.0, recipe schema 1.1), or BAR2 descriptor submission with one-vector MSI completion (spec schema 3.0, recipe schema 2.0). Stay inside those models when authoring a chip. The complete procedure and field guidance are in [`tutorial/AUTHORING.md`](tutorial/AUTHORING.md).
+`generate` validates `spec.json`, `recipe.json`, and their cross-references before writing anything. Use `validate` while editing, and `generate --check` to detect stale output:
+
+```bash
+python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json
+python3 tools/gen_vchip.py validate --spec chips/tiny_mlp/spec.json
+python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json --check
+```
+
+The generator supports a small, closed set of programming models over a single in-flight BAR2 SRAM tensor endpoint: MMIO operand registers with polled completion (spec schema 2.0, recipe schema 1.1), or BAR2 descriptor submission with one-vector MSI completion (spec schema 3.0, recipe schema 2.0). Stay inside those models when authoring a chip. The complete procedure and field guidance are in [`tutorial/AUTHORING.md`](tutorial/AUTHORING.md).
 
 ## Current model and honest boundary
 
@@ -162,7 +169,7 @@ Some future hardware facts may become software-queryable capability registers as
 
 `h20_lite` is the late-stage contract (spec schema 3.0, recipe schema 2.0): a 64 MiB BAR2, all four logical operations (`NOP`, `INT8_DOT`, `RELU`, `MATMUL_4X4`) submitted through a fixed 32-byte descriptor in the reserved top 4 KiB of BAR2, and completion by one MSI vector.
 
-`tiny_mlp` is the early-stage contract (spec schema 2.0, recipe schema 1.1): a 4 MiB BAR2, deliberately shuffled register offsets and shifted control/status bits, the same four logical operations programmed through direct MMIO operand registers, and polled completion.
+`tiny_mlp` is the early-stage contract (spec schema 2.0, recipe schema 1.1): a 4 MiB BAR2, shuffled register offsets and shifted control/status bits, the same four logical operations programmed through direct MMIO operand registers, and polled completion.
 
 Both use the same Resource Manager core, recipe engine, library, and generic client, and both report the same capability mask (`caps=0xf`). Their generated backends contain only chip data and resolved step tables. On the QEMU side each chip is one generated shell plus one handwritten model.
 
@@ -194,7 +201,6 @@ tests/generator/                input and generator-contract tests
 tests/vchip/                    QEMU hardware-behavior tests
 tests/qnx/                      QNX integration and application tests
 tutorial/                       quickstart and chip-authoring guides
-demo/                           short recording runbook
 submission/                     competition submission material
 ```
 
@@ -213,11 +219,11 @@ The conventional CI names are L1, L2, and L3, but they are test-suite labels rat
 ## More documentation
 
 - [`tutorial/README.md`](tutorial/README.md): choose a task-oriented path.
-- [`tutorial/CODELAB.md`](tutorial/CODELAB.md): run the shipped demo from generation through QNX.
+- [`tutorial/DEMO.md`](tutorial/DEMO.md): first experiment, from clone through the QNX guest log in the video.
+- [`tutorial/CODELAB.md`](tutorial/CODELAB.md): second experiment, from clone through the guest log, then one recipe number restored.
 - [`tutorial/AUTHORING.md`](tutorial/AUTHORING.md): define and regenerate a vNPU.
 - [`tests/PLAN.md`](tests/PLAN.md): test boundaries and commands.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): contribution workflow.
-- [`demo/DEMO_RUNBOOK.md`](demo/DEMO_RUNBOOK.md): three-minute demonstration.
 - [`submission/JUDGING_GUIDE.md`](submission/JUDGING_GUIDE.md): competition verification route.
 
 ## License

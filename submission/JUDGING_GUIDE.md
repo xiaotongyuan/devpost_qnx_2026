@@ -45,11 +45,11 @@ scripts/run_demo.sh --qnx
 python3 tests/qnx/test_l3.py --print-markers
 ```
 
-Expected markers: two PCI IDs (`1234/8020`, `1234/8030`), `PROBE PASS` for each device, `/dev/vnpu0` and `/dev/vnpu_mlp0` ready with different `contract=` IDs, `vnpu-pci: MSI vector=256 attached` and `H20 DESCRIPTOR MSI PASS` on h20, `vnpu-tiny-mlp: completion poll` and `TINY POLL PASS` on tiny_mlp, `UNSUPPORTED ENOTSUP NO-MMIO PASS` (an unknown logical op is refused before MMIO), `TEST PASSED`, `MLP TEST PASSED`, three cancel-recovery cases (`vnpu-pci: RECOVERY PASS reason=timeout/unblock/close`, then `H20 TIMEOUT RECOVERY PASS`, `H20 UNBLOCK RECOVERY PASS`, `H20 CLIENT-DEATH RECOVERY PASS`, `H20 RECOVERY ALL PASS`), two `VNPU CLIENT PASS` lines (same binary, all four logical ops, `caps=0xf` on both, `status=0x1`), `SHUTDOWN PASS` for each device, `L3 done`, then `Ran 12 tests ... OK`. The script also fails if the expected marker counts are missing, so a skipped run cannot pass.
+`--print-markers` prints two sections, `vnpu-h20` then `vnpu-tiny-mlp`. That screen name is only the demo label; the QEMU device and the raw driver log still say `vnpu-pci`. Each section is `vid/did` (`1234/8020` or `1234/8030`), `PROBE PASS`, a `ready contract=` line, four task lines (NOP, `INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10`, `RELU [ff,00,02,fd] -> [00,00,02,00]`, `MATMUL_4X4 identity * [1..16] = [1..16]`), then either `MSI vector=256 attached desc_len=32` or `completion poll`, then `SHUTDOWN PASS` and `TEST PASSED`. The raw log (`--print-log`) still has `UNSUPPORTED ENOTSUP NO-MMIO PASS`, `H20 DESCRIPTOR MSI PASS`, `TINY POLL PASS`, three cancel-recovery cases (`vnpu-pci: RECOVERY PASS reason=timeout/unblock/close`, then `H20 TIMEOUT RECOVERY PASS`, `H20 UNBLOCK RECOVERY PASS`, `H20 CLIENT-DEATH RECOVERY PASS`, `H20 RECOVERY ALL PASS`), and two `VNPU CLIENT PASS` lines (`caps=0xf`, `status=0x1`). The command then prints `Ran 12 tests ... OK`. The script fails if those guest markers are missing, so a skipped run cannot pass.
 
 ### Change something and watch (about 5 minutes)
 
-The safe practice change in [`../tutorial/AUTHORING.md`](../tutorial/AUTHORING.md) raises a poll bound in one recipe, then shows: `generate --check` goes stale, `hardware_contract_id` stays the same while `recipe_profile_id` and `combined_backend_id` change, and a restore returns everything to the baseline.
+Section 4 of [`../tutorial/CODELAB.md`](../tutorial/CODELAB.md) raises a poll bound in one recipe, then shows: `generate --check` goes stale, `hardware_contract_id` stays the same while `recipe_profile_id` and `combined_backend_id` change, and a restore returns everything to the baseline.
 
 ## Key files and what they prove
 
@@ -69,8 +69,9 @@ The safe practice change in [`../tutorial/AUTHORING.md`](../tutorial/AUTHORING.m
 | `tests/qnx/test_l3.py` | L3: assertions on the QNX guest log |
 | `tools/feature_and_test.md` | hardware feature catalog mapped to tests |
 | `scripts/run_demo.sh`, `scripts/check_public_repo.py` | demo flow and repository hygiene check |
-| `tutorial/CODELAB.md` | the runnable quickstart |
-| `tutorial/AUTHORING.md` | chip and recipe authoring, contract evolution, and a safe practice change |
+| `tutorial/DEMO.md` | clone through the QNX guest log shown in the demo video |
+| `tutorial/CODELAB.md` | standalone from clone: guest log, then one recipe number restored |
+| `tutorial/AUTHORING.md` | chip and recipe authoring, contract evolution |
 
 ## Claim-to-evidence map
 
