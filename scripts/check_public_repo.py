@@ -38,7 +38,6 @@ REQUIRED_FILES = [
     "README.md",
     "LICENSE",
     "CONTRIBUTING.md",
-    "PUBLIC_RELEASE_CHECKLIST.md",
     ".gitignore",
     "scripts/check_public_repo.py",
     "scripts/run_demo.sh",

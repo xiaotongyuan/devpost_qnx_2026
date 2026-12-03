@@ -228,7 +228,7 @@ python3 tools/gen_vchip.py install-qemu --qemu-dir ../qemu-8.2.2
 ninja -C ../qemu-8.2.2/build qemu-system-x86_64
 ```
 
-`install-qemu` regenerates the shells, then copies both `qemu/device/generated/` and `qemu/device/models/` files into the QEMU tree. Two sources with the same basename are an error. After you change only a model, you do not need to regenerate: rerun `install-qemu` (or `install-qemu --no-generate`), rebuild QEMU, then rerun L2 and L3.
+`install-qemu` regenerates the shells, then installs `qemu/device/generated/` and `qemu/device/models/` files into the QEMU tree. It leaves files untouched when their content is unchanged, so Ninja recompiles only changed files. Two sources with the same basename are an error. After you change only a model, you do not need to regenerate: rerun `install-qemu` (or `install-qemu --no-generate`), rebuild QEMU, then rerun L2 (54 tests: 45 + 9) and L3 (14 tests: 12 guest + 2 marker/path).
 
 A new chip also needs independently authored behavior checks under `tests/vchip/`. Tests should pin the intended PCI, register, SRAM, and operation behavior rather than deriving expected values from generated files.
 
@@ -238,7 +238,7 @@ See [`../tests/PLAN.md`](../tests/PLAN.md) for which verification boundary owns 
 
 ## Safe practice change
 
-[`CODELAB.md`](CODELAB.md) section 4 (Part A) is this exercise: change `max_iterations` in `chips/tiny_mlp/recipe.json` from `10000` to `20000`, regenerate, and put `10000` back. `recipe_profile_id` and `combined_backend_id` change. `hardware_contract_id`, the QEMU shell, and the hardware header do not. Section 4 (Part B) then changes a hardware opcode in `chips/tiny_mlp/spec.json` and restores it. Finish with an empty `git status` before you keep any other edit.
+[`CODELAB.md`](CODELAB.md), under **Part A: change software policy**, uses this safe exercise: change `max_iterations` in `chips/tiny_mlp/recipe.json` from `10000` to `20000`, regenerate, and restore `10000`. `recipe_profile_id` and `combined_backend_id` change. `hardware_contract_id`, the QEMU shell, and the hardware header do not. **Part B: change the hardware contract** later changes and restores a hardware opcode. Finish with an empty `git status` before keeping another edit.
 
 ## Programming-model roadmap
 

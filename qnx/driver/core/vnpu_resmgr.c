@@ -216,11 +216,9 @@ static void *stop_thread(void *arg)
     sigemptyset(&set);
     sigaddset(&set, SIGTERM);
     sigaddset(&set, SIGINT);
-    if (sigwait(&set, &signo) != 0) {
-        stop_requested = 1;
-    } else {
-        stop_requested = 1;
-    }
+    /* Any return, including a sigwait error, means: stop the service. */
+    (void)sigwait(&set, &signo);
+    stop_requested = 1;
     if (MsgSendPulse(stop_coid, -1, stop_code, 0) == -1 && stop_ctp != NULL) {
         dispatch_unblock(stop_ctp);
     }

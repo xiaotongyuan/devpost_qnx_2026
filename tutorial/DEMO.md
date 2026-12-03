@@ -1,10 +1,6 @@
 # Demo reproduction: the run in the video
 
-For the complete QNX 8.0 codelab (and the single codelab URL for judging), see [`CODELAB.md`](CODELAB.md).
-
-Follow this file from top to bottom if you want the shorter path that reproduces the demo video: clone, host check, QEMU with both devices, then the QNX 8.0 guest log. You do not need [`CODELAB.md`](CODELAB.md) to finish this run.
-
-[`CODELAB.md`](CODELAB.md) starts again from clone, explains how QNX sees the PCIe devices, and adds a two-part exercise that changes both a recipe parameter and a hardware-contract opcode. Do not switch to it in the middle of this page.
+Follow this page top to bottom to reproduce the video: clone, host check, build QEMU, then boot QNX. For the primary hands-on path, use [`CODELAB.md`](CODELAB.md) instead.
 
 Keep QEMU and the QNX SDP beside the clone:
 
@@ -37,6 +33,8 @@ QNX step:
 
 ## 1. Clone and run the host check
 
+You are done with this step when the last line says `Layers run: L1`.
+
 ```bash
 git clone https://github.com/xiaotongyuan/devpost_qnx_2026 qnx-vnpu-gen
 cd qnx-vnpu-gen
@@ -45,9 +43,11 @@ gcc --version
 scripts/run_demo.sh
 ```
 
-A finished run ends with `Layers run: L1`. That checks both chip inputs, confirms the committed generated files match them, and runs the generator tests. QEMU and QNX are not involved.
+That checks both chip inputs, confirms the generated files, and runs all 72 L1 tests (7 + 65). QEMU and QNX are not involved.
 
 ## 2. Build QEMU with both devices
+
+You are done with this step when both device names appear.
 
 Quick path (downloads QEMU 8.2.2 into `../qemu-8.2.2` if needed, installs both generated vNPU devices, configures, compiles, and verifies both device names):
 
@@ -77,7 +77,11 @@ vnpu-tiny-mlp
 
 `vnpu-pci` is the QEMU name of `h20_lite`. `vnpu-tiny-mlp` is `tiny_mlp`. If either name is missing, rerun `install-qemu` and rebuild before step 3.
 
+`install-qemu` leaves files untouched when their content is unchanged, so later Ninja builds compile only changed files. The first QEMU build, including the first build after populating a fresh QEMU tree, is the long one.
+
 ## 3. Boot QNX and print the guest log
+
+You are done when both chips print `TEST PASSED`, then unittest prints `Ran 14 tests` and `OK`.
 
 If you do not have a QNX SDP 8.0 installed, compare the expected output below with the recorded guest logs in [`submission/evidence/guest_log_markers.txt`](../submission/evidence/guest_log_markers.txt) and [`submission/evidence/guest_log_full.txt`](../submission/evidence/guest_log_full.txt).
 
@@ -119,11 +123,9 @@ vnpu-tiny-mlp: SHUTDOWN PASS
 vnpu-tiny-mlp: TEST PASSED
 ```
 
-`h20_lite` is device `1234/8020`. It submits a 32-byte BAR2 descriptor and finishes with one MSI. `tiny_mlp` is device `1234/8030`. MSI is off, so it finishes by polling a status register. The same client runs NOP, INT8 dot product, RELU, and a 4x4 matmul on both. The unittest run executes 12 QNX guest checks (plus 1 marker-formatter check, `Ran 13 tests`) and ends with `OK`.
+`h20_lite` is device `1234/8020`. It submits a 32-byte BAR2 descriptor and finishes with one MSI. `tiny_mlp` is device `1234/8030`. MSI is off, so it finishes by polling a status register. The same client runs NOP, INT8 dot product, RELU, and a 4x4 matmul on both. The unittest run executes 12 QNX guest checks (plus 2 marker and path-handling checks, `Ran 14 tests`) and ends with `OK`.
 
 `SHUTDOWN PASS` means the Resource Manager exited. The PCIe device is still in the guest.
-
-This run is done when both sections print `TEST PASSED`.
 
 ## When a step fails
 

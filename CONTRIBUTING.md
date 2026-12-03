@@ -8,7 +8,7 @@ Thanks for looking at QNX-vNPU-Gen. This is a small prototype, so the process is
 - Do not commit QNX SDP files, QEMU source or build trees, IFS images, cross-compiled binaries, object files, static libraries, or license files. `.gitignore` covers them; `scripts/check_public_repo.py` verifies it.
 - Do not hand-edit generated files (`qemu/device/generated/vnpu_<chip>.c`, `qemu/device/generated/vnpu_<chip>_hw_defs.h`, `qnx/driver/generated/*`, `qnx/driver/vnpu_devctl.h`, `chips/*/generated/manifest.json`). Change `spec.json`, `recipe.json`, or the generator, then regenerate.
 - Behavioral models in `qemu/device/models/<chip>/vnpu_<chip>_model.c` are handwritten and user-owned; edit them directly. The generator never writes or checks them.
-- Keep claims honest. The project models BAR2 SRAM tensor endpoints in software: MMIO doorbell plus polled completion (`tiny_mlp`), or a fixed 32-byte BAR2 descriptor plus one-vector MSI completion (`h20_lite`). Do not describe it as RTL verification, DMA/NoC support, native kernel-binary execution, a performance model, or a general NPU framework.
+- Keep docs within the scope in the README's [Honest boundary](README.md#honest-boundary) section.
 
 ## Set up
 
@@ -35,9 +35,7 @@ Python 3.10+ and `gcc` are enough for input and generator-contract checks (L1). 
    python3 tools/gen_vchip.py generate --spec chips/tiny_mlp/spec.json --check
    ```
 
-3. Run the tests you can: `scripts/run_demo.sh` always; add `--l2` / `--qnx` when you have QEMU / a QNX SDP. Say in the pull request which layers you ran.
-
-4. Run `python3 scripts/check_public_repo.py`.
+3. Run the tests you can: `scripts/run_demo.sh` always (L1, 72 tests); add `--l2` (54 tests) / `--qnx` (14 tests) when you have QEMU / a QNX SDP. Say in the pull request which layers you ran.
 
 ## Tests
 

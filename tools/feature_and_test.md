@@ -12,7 +12,7 @@ Three layers:
 | L2 vchip / qtest | T-PCI T-REG T-MEM T-OP T-VAL T-ASYNC T-IRQ | `tests/vchip/` | none, QEMU only |
 | L3 QNX | T-QNX-* | `tests/qnx/` | QNX IFS |
 
-Shipped test counts: L1 72 (7 + 65), L2 54 (45 `h20_lite` + 9 `tiny_mlp`), L3 12.
+Shipped test counts: L1 72 (7 + 65), L2 54 (45 `h20_lite` + 9 `tiny_mlp`), L3 14 (12 guest tests + 2 marker and path tests).
 
 Every feature must list at least one test. A LATER feature still needs a test ID; the test may skip until the feature exists, but the mapping must not be missing.
 

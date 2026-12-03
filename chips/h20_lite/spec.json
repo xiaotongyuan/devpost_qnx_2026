@@ -2,7 +2,7 @@
   "schema_version": "3.0",
   "chip_name": "VNPU_H20_LITE",
   "qemu_device_name": "vnpu-pci",
-  "description": "Virtual AI Accelerator inspired by H20 architecture with BAR2 descriptor submission and MSI completion",
+  "description": "Virtual AI accelerator with BAR2 descriptor submission and MSI completion",
   "pcie": {
     "vendor_id": "0x1234",
     "device_id": "0x8020",

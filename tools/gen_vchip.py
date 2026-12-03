@@ -1050,6 +1050,12 @@ def write_text(
         if current != contents and stale is not None:
             stale.append(_relative_display(target))
         return
+    try:
+        # Leave identical files alone so build tools do not see a new mtime.
+        if target.read_text(encoding="utf-8") == contents:
+            return
+    except OSError:
+        pass
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
     try:
@@ -1438,6 +1444,7 @@ def cmd_install_qemu(args) -> int:
         return 1
 
     text = meson.read_text(encoding="utf-8")
+    original_meson = text
     previous = _meson_block_files(text)
     for name in sorted((set(LEGACY_QEMU_INSTALLS) | previous) - set(sources)):
         stale_dst = misc / name
@@ -1447,6 +1454,9 @@ def cmd_install_qemu(args) -> int:
 
     for name in sorted(sources):
         dst = misc / name
+        if dst.is_file() and dst.read_bytes() == sources[name].read_bytes():
+            print(f"[OK] Unchanged {dst}")
+            continue
         shutil.copy2(sources[name], dst)
         print(f"[SUCCESS] Installed {dst}")
 
@@ -1469,8 +1479,11 @@ def cmd_install_qemu(args) -> int:
         )
     else:
         text = text.rstrip() + "\n\n" + block
-    meson.write_text(text, encoding="utf-8")
-    print(f"[SUCCESS] Updated {meson}")
+    if text != original_meson:
+        meson.write_text(text, encoding="utf-8")
+        print(f"[SUCCESS] Updated {meson}")
+    else:
+        print(f"[OK] Unchanged {meson}")
     for name in c_files:
         print(f"         CONFIG_PCI += {name}")
     print(f"Rebuild with: ninja -C {qemu_dir / 'build'} qemu-system-x86_64")

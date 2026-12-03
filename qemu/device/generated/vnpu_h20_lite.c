@@ -383,7 +383,7 @@ static void vnpu_pci_class_init(ObjectClass *klass, void *data)
     k->device_id = VNPU_H20_LITE_DEVICE_ID;
     k->revision = VNPU_H20_LITE_REVISION_ID;
     k->class_id = PCI_CLASS_PROCESSOR_CO;
-    dc->desc = "Virtual AI Accelerator inspired by H20 architecture with BAR2 descriptor submission and MSI completion";
+    dc->desc = "Virtual AI accelerator with BAR2 descriptor submission and MSI completion";
     set_bit(DEVICE_CATEGORY_MISC, dc->categories);
     dc->reset = vnpu_pci_reset;
     device_class_set_props(dc, vnpu_pci_properties);
