@@ -166,4 +166,4 @@ submission/                     Devpost text, judging guide, recorded guest logs
 
 ## License
 
-GPL-2.0-or-later (SPDX: GPL-2.0-or-later). `LICENSE` states that this project is GPL version 2 or, at your option, any later version, followed by the GNU GPL v2 text. The QEMU device sources are compiled into QEMU (GPL-2.0); GPL-2.0-or-later may be used as GPL-2.0 for that combination. Copyright (C) 2026 QNX-vNPU-Gen authors. QNX SDP and QEMU are separate products under their own licenses and are not redistributed here.
+Copyright (C) 2026 QNX-vNPU-Gen authors. This project is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version (SPDX: `GPL-2.0-or-later`). `LICENSE` holds the GNU GPL v2 text; GitHub shows it as GPL-2.0. The QEMU device sources are compiled into QEMU (GPL-2.0), so that combination is used under GPL v2. QNX SDP and QEMU are separate products under their own licenses and are not redistributed here.
