@@ -16,6 +16,17 @@ For chip-interface changes, only edits to `spec.json` or `recipe.json` require r
 
 This is a pre-silicon **software functional model**. It does not verify RTL, timing, silicon, or performance.
 
+## Build and run at a glance
+
+| Item | Value |
+| --- | --- |
+| QNX version | QNX SDP 8.0 (QNX Neutrino 8.0), tested with the SDP 8.0.6 tree layout; default path `../qnxsdp-8.0.6` |
+| Target | QEMU 8.2.2 `qemu-system-x86_64`, `q35` machine, booting a custom QNX IFS; no physical hardware |
+| Toolchain | from the SDP: `qcc -Vgcc_ntox86_64`, `ntox86_64-ar`, `mkifs`; on the host: Python 3.10+, `gcc`, `ninja` |
+| Host | Linux x86_64; tested on Ubuntu under WSL2; native Windows and macOS not tested |
+| Getting the tools | QNX SDP 8.0 is free for non-commercial use through [QNX Everywhere](https://qnx.software/en/developers/get-started/qnx-everywhere); QEMU 8.2.2 source is [qemu-8.2.2.tar.xz](https://download.qemu.org/qemu-8.2.2.tar.xz) |
+| Quick path | [`scripts/setup_qemu.sh`](scripts/setup_qemu.sh) downloads QEMU 8.2.2 and builds it with both vNPU devices; [`tutorial/DEMO.md`](tutorial/DEMO.md) has every step through the QNX guest log |
+
 ## Inputs and outputs
 
 Two files per chip:
@@ -69,6 +80,39 @@ flowchart LR
 ```
 
 At startup the Resource Manager attaches the PCI function, maps its BARs, and executes `probe`, `reset`, and `init`. An application stages data in BAR2 SRAM and submits a logical operation through `libvnpu`. The generated backend translates that operation into resolved MMIO steps. The handwritten model for that chip executes the kernel behind the generated QEMU shell — on a virtual timer for `h20_lite`, within the START write for `tiny_mlp` — and the shell exposes status through the same register contract expected from later hardware. Completion reaches the driver by status polling or by a single MSI vector, whichever the chip's contract declares.
+
+## Why QNX
+
+**The problem.** AI and NPU accelerators are now part of the systems QNX serves: automotive SoCs with on-chip AI accelerators, and edge compute in medical, industrial, and robotics products. The QNX driver for such an accelerator is on the critical path, yet driver work usually waits until RTL, FPGA, or silicon is stable, and the register contract keeps changing until then. QNX-vNPU-Gen lets QNX driver work start against an executable model of that contract and stay in step with it as it changes.
+
+**Why QNX specifically.** The driver is written in the QNX programming model it will keep after silicon arrives:
+
+- **User-space Resource Manager.** The driver is an ordinary process that registers `/dev/vnpu0` with `resmgr_attach` and serves `devctl` messages. A client that times out, is interrupted by a signal, or is killed does not take down the driver or the system. The Resource Manager cancels the in-flight job and runs the backend `reset` and `init` recipes before the next command. `vnpu-recovery-test` runs all three cases in the guest, each followed by a successful submit (`H20 TIMEOUT RECOVERY PASS`, `H20 UNBLOCK RECOVERY PASS`, `H20 CLIENT-DEATH RECOVERY PASS`).
+- **Interrupts as messages.** The MSI vector is attached with `InterruptAttachEvent` and a `SIGEV_PULSE` event, so completion arrives as a pulse on the Resource Manager's own dispatch channel. The submit `devctl` is left unreplied (`_RESMGR_NOREPLY`) and is answered with `MsgReply` when the pulse arrives. No interrupt handler code and no `InterruptWait` thread are needed.
+- **PCI through `pci-server`.** The driver finds and attaches the function, reads its BARs, and enables MSI through the `libpci` API, then maps BAR0 and BAR2 with `mmap_device_memory`.
+- **Boot customization.** A custom `mkifs` buildfile defines the image and its startup script. The script starts `pci-server`, both Resource Managers, the tests, and the `SIGTERM` shutdown.
+
+**What is not claimed.** No latency, jitter, or determinism measurements were made, and the guest runs in QEMU. This project makes no real-time performance claims. It uses QNX's process, message-passing, and interrupt-event model so that the driver written before silicon has the same structure as the production driver.
+
+## QNX evidence map
+
+Line numbers are for the current tree. The guest-log column names the lines printed in the QNX 8.0 guest. [`tests/qnx/test_l3.py`](tests/qnx/test_l3.py) asserts these lines.
+
+| QNX feature | File and symbol | Where it shows in the guest log |
+| --- | --- | --- |
+| Resource Manager framework | `qnx/driver/core/vnpu_resmgr.c` `main()` (line 942): `dispatch_create`, `iofunc_func_init`, `iofunc_attr_init`, `resmgr_attach`, `dispatch_context_alloc`, `dispatch_block` / `dispatch_handler` loop | `vnpu-pci: /dev/vnpu0 ready contract=...`, `vnpu-tiny-mlp: /dev/vnpu_mlp0 ready contract=...` |
+| `devctl` interface | `vnpu_resmgr.c` `io_devctl()` (line 587) with `iofunc_devctl_default`; commands `DCMD_VNPU_*` in `qnx/driver/vnpu_dcmd.h`; client side `devctl()` in `qnx/lib/libvnpu.c` (line 74) | `VNPU CLIENT PASS node=/dev/vnpu0 ...` and `node=/dev/vnpu_mlp0 ...`, both `caps=0xf` |
+| I/O privilege | `vnpu_resmgr.c` `map_bars()` (line 738): `ThreadCtl(_NTO_TCTL_IO, ...)` | precondition for the `BAR0@... mapped` line |
+| PCI server and BAR mapping | `map_bars()`: `pci_device_find`, `pci_device_attach`, `pci_device_read_ba`, `pci_device_write_cmd`, `mmap_device_memory`; `pci-server --config=/proc/boot/pci_server.cfg` in `qnx/image/qnx800_pci.build` (line 16); `qnx/image/pci_server.cfg` | `pci-tool` output with `1234/8020` and `1234/8030`; `vnpu-pci: BAR0@0x.../... BAR2@0x.../... mapped` |
+| MSI through `InterruptAttachEvent` + `SIGEV_PULSE` | `vnpu_resmgr.c` `arm_msi()` (line 853): `pci_device_find_capid(CAPID_MSI)`, `cap_msi_set_nirq`, `pci_device_cfg_cap_enable`, `SIGEV_PULSE_INT_INIT`, `InterruptAttachEvent`; `irq_pulse()` (line 495) acks status and calls `InterruptUnmask` | `vnpu-pci: MSI vector=... attached`; `H20 DESCRIPTOR MSI PASS desc_off=0x3fff000 desc_len=32 irq_status=0x0` |
+| Asynchronous `devctl` reply | `submit_msi()` (line 533); `io_devctl()` returns `_RESMGR_NOREPLY` (line 712); `complete_inflight()` (line 456) calls `reply_submit()` (line 398) with `MsgReply` | `H20 DESCRIPTOR MSI PASS ...`; `VNPU CLIENT PASS node=/dev/vnpu0 ... status=0x1` |
+| Timeout timer as a pulse | `arm_msi()`: `TimerCreate(CLOCK_MONOTONIC, ...)` (line 879) with a `SIGEV_PULSE` event; `timer_pulse()` (line 518) | `vnpu-pci: RECOVERY PASS reason=timeout`; `H20 TIMEOUT RECOVERY PASS waited_ms=...` |
+| Cancel recovery (timeout, signal, killed client) | `vnpu_resmgr.c` `io_unblock()` (line 577), `io_close_ocb()` (line 568), `cancel_inflight()` (line 423), `recover_device()` (line 345); `tests/qnx/vnpu_recovery_test.c` `test_timeout()`, `test_unblock()`, `test_client_death()` | `vnpu-pci: RECOVERY PASS reason=timeout`, then `reason=unblock` for the signal case; the killed-client case logs `reason=unblock` or `reason=close`, whichever the kernel delivers first; `H20 UNBLOCK RECOVERY PASS`, `H20 CLIENT-DEATH RECOVERY PASS`, `H20 RECOVERY ALL PASS`; asserted by `test_t_qnx_12_h20_cancel_recovery` |
+| Signal-driven shutdown | `vnpu_resmgr.c` `block_stop_signals()` (line 264); `stop_thread()` (line 210) uses `sigwait`, sets `stop_requested`, and sends `MsgSendPulse` (line 224) with no BAR access; `shutdown_once()` (line 175) runs the `shutdown` recipe on the dispatch thread; `slay -Q -s SIGTERM` in the buildfile (lines 47-48) | `vnpu-pci: SHUTDOWN PASS`, `vnpu-tiny-mlp: SHUTDOWN PASS`, then `L3 done` |
+| Custom IFS and startup script | `qnx/image/qnx800_pci.build`: `[virtual=x86_64,multiboot]` with `startup-x86` and `procnto-smp-instr` (line 3), `[+script] startup-script` (line 8) with `procmgr_symlink`, `waitfor`, `display_msg`; built by `mkifs` in `tests/qnx/test_l3.py` `build_ifs()` (line 151) | `=== Welcome to QNX 8.0 Virtual NPU Testbed ===`, the `=== T-QNX-... ===` section headers, `L3 done` |
+| QNX cross toolchain | `qnx/driver/Makefile`: `qcc` with `CFLAGS := -Vgcc_ntox86_64` (line 15), `ntox86_64-ar` (line 12), `-lpci` | every vNPU binary in the IFS; built by `make -C qnx/driver` in `build_ifs()` before `mkifs` |
+
+Recorded guest logs are in [`submission/evidence/`](submission/evidence/): [`guest_log_markers.txt`](submission/evidence/guest_log_markers.txt) has the key markers per chip, and [`guest_log_full.txt`](submission/evidence/guest_log_full.txt) has the full serial log. Use them to check the right-hand column without a QNX SDP.
 
 ## File reference
 
@@ -173,6 +217,8 @@ Some future hardware facts may become software-queryable capability registers as
 
 Both use the same Resource Manager core, recipe engine, library, and generic client, and both report the same capability mask (`caps=0xf`). Their generated backends contain only chip data and resolved step tables. On the QEMU side each chip is one generated shell plus one handwritten model.
 
+Chip names such as `h20_lite` and `tiny_mlp` are illustrative labels for a hypothetical accelerator. They do not model any vendor's product, and the project is not affiliated with or endorsed by any hardware vendor.
+
 ## Contract identity
 
 Every generated manifest records:
@@ -228,4 +274,4 @@ The conventional CI names are L1, L2, and L3, but they are test-suite labels rat
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE). QNX SDP and QEMU are separate products under their own licenses and are not redistributed here.
+GPL-2.0-or-later. This project is distributed under the GNU General Public License version 2 or, at your option, any later version; see [`LICENSE`](LICENSE). The QEMU device sources in `qemu/device/` are built into QEMU, which is licensed under GPL-2.0. QNX SDP and QEMU are separate products under their own licenses and are not redistributed here.

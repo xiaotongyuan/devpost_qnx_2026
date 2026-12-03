@@ -9,7 +9,7 @@ Requirements:
 
 ```bash
 cd qnx-vnpu-gen
-python3 tests/qnx/test_l3.py                  # unittest output only (12 tests)
+python3 tests/qnx/test_l3.py                  # unittest output only (13 tests)
 python3 tests/qnx/test_l3.py --print-markers  # plus the key guest lines
 python3 tests/qnx/test_l3.py --print-log      # plus the full guest serial log
 ```

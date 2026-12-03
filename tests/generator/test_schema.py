@@ -27,6 +27,17 @@ import recipe  # noqa: E402
 import gen_vchip  # noqa: E402
 
 
+def _op_codes(spec: dict) -> dict[str, int]:
+    return {
+        op["name"]: schema.parse_int(op["code"], op["name"])
+        for op in spec["compute_arch"]["supported_ops"]
+    }
+
+
+def _op_code(spec: dict, name: str) -> int:
+    return _op_codes(spec)[name]
+
+
 def _load() -> dict:
     return json.loads(SPEC.read_text(encoding="utf-8"))
 
@@ -490,7 +501,11 @@ class TestGenerateWalksSpec(unittest.TestCase):
         self.assertIn(".completion = VNPU_COMPLETION_MSI", h20)
         self.assertIn("/dev/vnpu_mlp0", mlp)
         self.assertIn("0x8030u", mlp)
-        self.assertIn("{ VNPU_STEP_WRITE_HW_OP, 0, 0x10u, 0x10u, 0x0u, 0u },", mlp)
+        tiny_dot = _op_code(json.loads(TINY.read_text(encoding="utf-8")), "OP_INT8_DOT_PRODUCT")
+        self.assertIn(
+            f"{{ VNPU_STEP_WRITE_HW_OP, 0, 0x10u, 0x{tiny_dot:x}u, 0x0u, 0u }},",
+            mlp,
+        )
         self.assertIn("{ VNPU_STEP_WRITE_HW_OP, 0, 0x10u, 0x20u, 0x0u, 0u },", mlp)
         self.assertIn(
             "{ VNPU_STEP_READ_EXPECT, 0, 0x0u, 0x20260820u, 0xffffffffu, 0u },", h20
@@ -986,12 +1001,21 @@ class TestRecipeProfile(unittest.TestCase):
             [op["logical_op"] for op in h20["operations"]],
             ["INT8_DOT", "MATMUL_4X4", "NOP", "RELU"],
         )
-        self.assertEqual(tiny_dot["hw_opcode"], 0x10)
-        self.assertEqual((tiny_write["reg_offset"], tiny_write["imm_or_opcode"]), (0x10, 0x10))
+        tiny_codes = _op_codes(tiny_spec)
+        self.assertEqual(tiny_dot["hw_opcode"], tiny_codes["OP_INT8_DOT_PRODUCT"])
+        self.assertEqual(
+            (tiny_write["reg_offset"], tiny_write["imm_or_opcode"]),
+            (0x10, tiny_codes["OP_INT8_DOT_PRODUCT"]),
+        )
         self.assertEqual((tiny_start["reg_offset"], tiny_start["bit_mask"]), (0x04, 0x10))
         self.assertEqual(
             [op["hw_opcode"] for op in tiny["operations"]],
-            [0x10, 0x30, 0x00, 0x20],
+            [
+                tiny_codes["OP_INT8_DOT_PRODUCT"],
+                tiny_codes["OP_MATMUL_4X4"],
+                tiny_codes["OP_NOP"],
+                tiny_codes["OP_RELU"],
+            ],
         )
         self.assertEqual(set(gen_vchip.STEP_C), set(recipe.ACTIONS))
 
@@ -1998,7 +2022,9 @@ V3_SPEC = V3_FIXTURE / "spec.json"
 V3_RECIPE = V3_FIXTURE / "recipe.json"
 BACKEND_H = ROOT / "qnx" / "driver" / "core" / "vnpu_backend.h"
 
-# Pinned from the shipped manifests: spec 3.0 work must not move 2.0 identities.
+# Shipped tiny_mlp 2.0 identities. recipe_profile_id stays frozen; hardware and
+# combined IDs are those hashes only while OP_INT8_DOT_PRODUCT remains 0x10.
+SHIPPED_TINY_MLP_DOT = 0x10
 LEGACY_IDS = {
     "tiny_mlp": (
         "b0d9c627459996592e701474d68575ae2646acd182c671b31198811e55f18a31",
@@ -2081,9 +2107,16 @@ class TestSpecV3Contract(unittest.TestCase):
             )
             self.assertEqual(spec["schema_version"], "2.0", stem)
             self.assertEqual(document["schema_version"], "1.1", stem)
-            self.assertEqual(schema.contract_id(spec), hardware, stem)
-            self.assertEqual(recipe.profile_id(document), profile, stem)
-            self.assertEqual(recipe.combined_id(spec, document), combined, stem)
+            live_hardware = schema.contract_id(spec)
+            live_profile = recipe.profile_id(document)
+            live_combined = recipe.combined_id(spec, document)
+            self.assertEqual(live_profile, profile, stem)
+            if stem == "tiny_mlp" and _op_code(spec, "OP_INT8_DOT_PRODUCT") != SHIPPED_TINY_MLP_DOT:
+                self.assertNotEqual(live_hardware, hardware, stem)
+                self.assertNotEqual(live_combined, combined, stem)
+            else:
+                self.assertEqual(live_hardware, hardware, stem)
+                self.assertEqual(live_combined, combined, stem)
             self.assertNotIn("submission", schema.semantic_contract(spec))
             compiled = recipe.compile_backend(spec, document)
             self.assertEqual(compiled["submission"], "mmio_registers")

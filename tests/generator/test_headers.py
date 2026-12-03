@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "chips" / "h20_lite" / "spec.json"
+TINY_SPEC = ROOT / "chips" / "tiny_mlp" / "spec.json"
 GEN = ROOT / "tools" / "gen_vchip.py"
 CHIP_GEN_DIR = ROOT / "chips" / "h20_lite" / "generated"
 QEMU_GEN_DIR = ROOT / "qemu" / "device" / "generated"
@@ -29,18 +30,33 @@ def parse_defines(text: str) -> dict[str, str]:
     return out
 
 
+def overlay_spec_opcodes(text: str, spec: dict) -> str:
+    """Keep golden formatting; opcode numbers follow the live spec.
+
+    Codelab Part B changes tiny_mlp OP_INT8_DOT_PRODUCT without rewriting goldens.
+    """
+    prefix = spec["chip_name"].upper()
+    for op in spec["compute_arch"]["supported_ops"]:
+        pattern = rf"(#define {re.escape(prefix)}_{re.escape(op['name'])}\s+)\S+"
+        text, n = re.subn(pattern, rf"\g<1>{op['code']}", text, count=1)
+        if n != 1:
+            raise AssertionError(f"golden missing {prefix}_{op['name']}")
+    return text
+
+
 class TestGenHeaders(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.hw = QEMU_GEN_DIR / HW_NAME
         cls.pci_c = QEMU_GEN_DIR / "vnpu_h20_lite.c"
-        subprocess.run(
-            [sys.executable, str(GEN), "--spec", str(SPEC)],
-            cwd=ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+        for spec in (SPEC, TINY_SPEC):
+            subprocess.run(
+                [sys.executable, str(GEN), "--spec", str(spec)],
+                cwd=ROOT,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
         cls.hw_text = cls.hw.read_text(encoding="utf-8")
         cls.hw_defs = parse_defines(cls.hw_text)
         cls.spec = json.loads(SPEC.read_text(encoding="utf-8"))
@@ -102,13 +118,16 @@ class TestGenHeaders(unittest.TestCase):
         for stem in ("h20_lite", "tiny_mlp"):
             name = f"vnpu_{stem}_hw_defs.h"
             golden = GOLDEN_DIR / stem / name
+            spec = json.loads(
+                (ROOT / "chips" / stem / "spec.json").read_text(encoding="utf-8")
+            )
             self.assertTrue(golden.is_file(), f"commit {golden}")
             self.assertEqual(
                 sorted(p.name for p in golden.parent.iterdir()), [name]
             )
             self.assertEqual(
                 (QEMU_GEN_DIR / name).read_text(encoding="utf-8"),
-                golden.read_text(encoding="utf-8"),
+                overlay_spec_opcodes(golden.read_text(encoding="utf-8"), spec),
                 stem,
             )
 

@@ -1,0 +1,97 @@
+# Command: QNX_SDP="$(realpath ../qnxsdp-8.0.6)" QEMU="$(realpath ../qemu-8.2.2/build/qemu-system-x86_64)" python3 tests/qnx/test_l3.py --print-log
+# Recorded: 2026-12-02 UTC
+# QNX SDP: 8.0
+# QEMU: 8.2.2 q35 x86_64
+===== QNX guest serial log =====
+
+non UEFI or UEFI+CSM boot
+overriding mask for controller 2, vector_base 0
+syspage::hypinfo::flags=0x00000000
+=== Welcome to QNX 8.0 Virtual NPU Testbed ===
+=== T-QNX-01 pci-tool ===
+
+Partition: pci
+
+Managing Server ID: 1, pid: 3, running
+B000:D04:F00 @ idx 0
+	vid/did: 1234/8020
+		<vendor id - unknown>, <device id - unknown>
+	class/subclass/reg: 0b/40/00
+		Co-Processor
+
+
+
+Partition: pci
+
+Managing Server ID: 1, pid: 3, running
+B000:D05:F00 @ idx 0
+	vid/did: 1234/8030
+		<vendor id - unknown>, <device id - unknown>
+	class/subclass/reg: 0b/40/00
+		Co-Processor
+
+
+vnpu-pci: BAR0@0xfebd5000/4096 BAR2@0xf8000000/67108864 mapped
+vnpu-pci: PROBE PASS
+vnpu-pci: MSI vector=256 attached
+vnpu-pci: /dev/vnpu0 ready contract=09fa238cc4418357da02cfaac8d820f33b6a87fb472ff6894c533193236676fd
+T-QNX-02: /dev/vnpu0 ready
+vnpu-tiny-mlp: BAR0@0xfebd6000/4096 BAR2@0xfd000000/4194304 mapped
+vnpu-tiny-mlp: PROBE PASS
+vnpu-tiny-mlp: completion poll
+vnpu-tiny-mlp: /dev/vnpu_mlp0 ready contract=1790a117d62de984604a409044f5728c1284076c7967975f56e4ff440fb6f5af
+T-QNX-05: /dev/vnpu_mlp0 ready
+=== T-QNX-03 vnpu-test ===
+T-QNX-02: /dev/vnpu0 ready
+UNSUPPORTED ENOTSUP NO-MMIO PASS
+H20 RESERVED REJECT PASS
+H20 DESCRIPTOR MSI PASS desc_off=0x3fff000 desc_len=32 irq_status=0x0
+SUBMIT_OP cycles=4
+TEST PASSED
+=== T-QNX-12 H20 cancel recovery ===
+vnpu-pci: RECOVERY PASS reason=timeout
+H20 TIMEOUT RECOVERY PASS waited_ms=1001
+vnpu-pci: RECOVERY PASS reason=unblock
+H20 UNBLOCK RECOVERY PASS interrupted_ms=202
+vnpu-pci: RECOVERY PASS reason=unblock
+H20 CLIENT-DEATH RECOVERY PASS
+H20 RECOVERY ALL PASS
+=== T-QNX-06 vnpu-mlp-test ===
+T-QNX-05: /dev/vnpu_mlp0 ready
+SUBMIT_OP DOT cycles=4 RELU cycles=16
+TINY POLL PASS
+MLP TEST PASSED
+=== T-QNX-07 generic client, same binary ===
+task node=/dev/vnpu0 NOP
+task node=/dev/vnpu0 INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10
+task node=/dev/vnpu0 RELU [ff,00,02,fd] -> [00,00,02,00]
+task node=/dev/vnpu0 MATMUL_4X4 identity * [1..16] = [1..16]
+VNPU CLIENT PASS node=/dev/vnpu0 ops=NOP,INT8_DOT,RELU,MATMUL_4X4 caps=0xf contract=09fa238cc4418357da02cfaac8d820f33b6a87fb472ff6894c533193236676fd status=0x1
+task node=/dev/vnpu_mlp0 NOP
+task node=/dev/vnpu_mlp0 INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10
+task node=/dev/vnpu_mlp0 RELU [ff,00,02,fd] -> [00,00,02,00]
+task node=/dev/vnpu_mlp0 MATMUL_4X4 identity * [1..16] = [1..16]
+VNPU CLIENT PASS node=/dev/vnpu_mlp0 ops=NOP,INT8_DOT,RELU,MATMUL_4X4 caps=0xf contract=1790a117d62de984604a409044f5728c1284076c7967975f56e4ff440fb6f5af status=0x1
+=== lifecycle shutdown after client ===
+vnpu-pci: SHUTDOWN PASS
+vnpu-tiny-mlp: SHUTDOWN PASS
+L3 done
+
+===== end of guest log =====
+test_t_qnx_01_pci_tool (__main__.TestQnxGuest.test_t_qnx_01_pci_tool) ... ok
+test_t_qnx_02_dev_vnpu0 (__main__.TestQnxGuest.test_t_qnx_02_dev_vnpu0) ... ok
+test_t_qnx_03_dot_product (__main__.TestQnxGuest.test_t_qnx_03_dot_product) ... ok
+test_t_qnx_04_pci_tool_tiny_mlp (__main__.TestQnxGuest.test_t_qnx_04_pci_tool_tiny_mlp) ... ok
+test_t_qnx_05_dev_vnpu_mlp0 (__main__.TestQnxGuest.test_t_qnx_05_dev_vnpu_mlp0) ... ok
+test_t_qnx_06_tiny_mlp_submit_op (__main__.TestQnxGuest.test_t_qnx_06_tiny_mlp_submit_op) ... ok
+test_t_qnx_07_same_generic_client_on_both_nodes (__main__.TestQnxGuest.test_t_qnx_07_same_generic_client_on_both_nodes) ... ok
+test_t_qnx_08_contract_ids_exposed (__main__.TestQnxGuest.test_t_qnx_08_contract_ids_exposed) ... ok
+test_t_qnx_09_h20_descriptor_msi_and_tiny_poll (__main__.TestQnxGuest.test_t_qnx_09_h20_descriptor_msi_and_tiny_poll) ... ok
+test_t_qnx_10_probe_and_shutdown_run_around_the_client (__main__.TestQnxGuest.test_t_qnx_10_probe_and_shutdown_run_around_the_client) ... ok
+test_t_qnx_11_guest_ids_match_generated_manifests (__main__.TestQnxGuest.test_t_qnx_11_guest_ids_match_generated_manifests) ... ok
+test_t_qnx_12_h20_cancel_recovery (__main__.TestQnxGuest.test_t_qnx_12_h20_cancel_recovery) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 3.753s
+
+OK

@@ -2,7 +2,7 @@
 
 This guide explains how to create or modify a chip definition, and write its behavioral model, inside the current BAR2 SRAM tensor-endpoint models: MMIO operand registers with polled completion (spec schema 2.0, recipe schema 1.1) or BAR2 descriptor submission with MSI completion (spec schema 3.0, recipe schema 2.0).
 
-To run the shipped demo, use [`DEMO.md`](DEMO.md). To run it and change one recipe number, use [`CODELAB.md`](CODELAB.md). This guide changes source inputs, generated outputs, and the chip's handwritten behavioral model.
+To run the full codelab (including recipe and hardware-contract exercises), use [`CODELAB.md`](CODELAB.md). To reproduce the shorter demo video run, use [`DEMO.md`](DEMO.md). This guide changes source inputs, generated outputs, and the chip's handwritten behavioral model.
 
 ## The two source inputs and one model
 
@@ -134,7 +134,7 @@ All four lifecycle fields are required:
 - `init`: enable required features; it may be empty;
 - `shutdown`: quiesce or reset the engine before exit.
 
-The common Resource Manager executes `probe`, `reset`, and `init` after mapping the BARs. It executes `shutdown` once when handling `SIGTERM` or `SIGINT`.
+The common Resource Manager executes `probe`, `reset`, and `init` after mapping the BARs. On MSI chips, if an in-flight job is cancelled (timeout, signal unblock, or client close), it also executes `reset` and `init` again before any further device access. It executes `shutdown` once when handling `SIGTERM` or `SIGINT`.
 
 Lifecycle recipes are not public application operations.
 
@@ -238,7 +238,7 @@ See [`../tests/PLAN.md`](../tests/PLAN.md) for which verification boundary owns 
 
 ## Safe practice change
 
-[`CODELAB.md`](CODELAB.md) section 4 is this exercise: change `max_iterations` in `chips/tiny_mlp/recipe.json` from `10000` to `20000`, regenerate, and put `10000` back. `recipe_profile_id` and `combined_backend_id` change. `hardware_contract_id`, the QEMU shell, and the hardware header do not. Finish with an empty `git status` before you keep any other edit.
+[`CODELAB.md`](CODELAB.md) section 4 (Part A) is this exercise: change `max_iterations` in `chips/tiny_mlp/recipe.json` from `10000` to `20000`, regenerate, and put `10000` back. `recipe_profile_id` and `combined_backend_id` change. `hardware_contract_id`, the QEMU shell, and the hardware header do not. Section 4 (Part B) then changes a hardware opcode in `chips/tiny_mlp/spec.json` and restores it. Finish with an empty `git status` before you keep any other edit.
 
 ## Programming-model roadmap
 

@@ -1,18 +1,18 @@
 # Tutorial paths
 
-Two experiments. Each file starts from a clone and includes the host, QEMU, and QNX setup. Follow one file from top to bottom. You do not need the other file to finish.
+Start with [`CODELAB.md`](CODELAB.md) for the complete QNX 8.0 hands-on walkthrough. Choose [`DEMO.md`](DEMO.md) if you only want the shorter path that reproduces the demo video. Each file starts from a fresh clone and includes host, QEMU, and QNX setup; follow one file from top to bottom.
 
-## 1. Demo
+## 1. Codelab (recommended first)
 
-[`DEMO.md`](DEMO.md) is the run in the demo video: host check, QEMU with both devices, QNX 8.0 guest log. Stop when both sections print `TEST PASSED`.
+[`CODELAB.md`](CODELAB.md) is the primary tutorial and the single codelab entry for judging. It takes you from a fresh clone through generation, contract inspection, a two-part exercise (evolving a recipe poll bound, then evolving a hardware-contract opcode while the QNX application stays unchanged), QEMU build + qtest, how QNX 8.0 sees and drives the PCIe devices (`pci-server`, BAR `mmap`, `devctl`, MSI via `InterruptAttachEvent` + `SIGEV_PULSE`, and cancel recovery), and booting the QNX 8.0 guest.
 
-## 2. Codelab
+## 2. Demo video reproduction
 
-[`CODELAB.md`](CODELAB.md) is a separate file. Start at its first command, even if you already read `DEMO.md`. It repeats the setup, then changes one recipe number and puts it back.
+[`DEMO.md`](DEMO.md) is the shorter path matching the demo video: clone, host check, QEMU with both devices, and the QNX 8.0 guest log. Stop when both sections print `TEST PASSED`.
 
 ## Define or modify a vNPU
 
-Use [`AUTHORING.md`](AUTHORING.md) after either experiment.
+Use [`AUTHORING.md`](AUTHORING.md) after finishing the codelab or demo.
 
 It explains ownership of `spec.json`, `recipe.json`, and the handwritten behavioral model, current schema limits, register and operation authoring, regeneration, contract IDs, and the additional integration work required for a new chip.
 

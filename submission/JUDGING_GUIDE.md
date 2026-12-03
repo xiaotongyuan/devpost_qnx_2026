@@ -27,6 +27,16 @@ sed -n '/tiny_mlp_int8_dot_steps/,/^};/p' qnx/driver/generated/tiny_mlp_backend.
 rg -n -i '0x8020|0x8030|h20|tiny_mlp|vnpu_mlp|vnpu0' qnx/driver/core qnx/lib
 ```
 
+## No SDP? Read the recorded guest logs
+
+| Read | You should see |
+| --- | --- |
+| [`evidence/guest_log_markers.txt`](evidence/guest_log_markers.txt) | the `--print-markers` view: `vnpu-h20` then `vnpu-tiny-mlp`, each with `PROBE PASS`, `ready contract=`, four task lines, `MSI vector=...` or `completion poll`, and `SHUTDOWN PASS` |
+| [`evidence/guest_log_full.txt`](evidence/guest_log_full.txt) | the full serial log of one QNX 8.0 guest run, including `H20 DESCRIPTOR MSI PASS`, `TINY POLL PASS`, the three `vnpu-pci: RECOVERY PASS reason=...` lines, `H20 RECOVERY ALL PASS`, and two `VNPU CLIENT PASS` lines |
+| "QNX evidence map" in [`../README.md`](../README.md#qnx-evidence-map) | each QNX feature (Resource Manager, `devctl`, `pci-server`, MSI via `InterruptAttachEvent` + `SIGEV_PULSE`, cancel recovery, signal-driven shutdown, IFS startup script) mapped to the file, function, and guest-log line |
+
+The `contract=` values in the logs can be compared with `combined_backend_id` in `chips/*/generated/manifest.json`.
+
 ## Optional extras
 
 ### With a custom QEMU build (about 2 more minutes)
@@ -45,7 +55,7 @@ scripts/run_demo.sh --qnx
 python3 tests/qnx/test_l3.py --print-markers
 ```
 
-`--print-markers` prints two sections, `vnpu-h20` then `vnpu-tiny-mlp`. That screen name is only the demo label; the QEMU device and the raw driver log still say `vnpu-pci`. Each section is `vid/did` (`1234/8020` or `1234/8030`), `PROBE PASS`, a `ready contract=` line, four task lines (NOP, `INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10`, `RELU [ff,00,02,fd] -> [00,00,02,00]`, `MATMUL_4X4 identity * [1..16] = [1..16]`), then either `MSI vector=256 attached desc_len=32` or `completion poll`, then `SHUTDOWN PASS` and `TEST PASSED`. The raw log (`--print-log`) still has `UNSUPPORTED ENOTSUP NO-MMIO PASS`, `H20 DESCRIPTOR MSI PASS`, `TINY POLL PASS`, three cancel-recovery cases (`vnpu-pci: RECOVERY PASS reason=timeout/unblock/close`, then `H20 TIMEOUT RECOVERY PASS`, `H20 UNBLOCK RECOVERY PASS`, `H20 CLIENT-DEATH RECOVERY PASS`, `H20 RECOVERY ALL PASS`), and two `VNPU CLIENT PASS` lines (`caps=0xf`, `status=0x1`). The command then prints `Ran 12 tests ... OK`. The script fails if those guest markers are missing, so a skipped run cannot pass.
+`--print-markers` prints two sections, `vnpu-h20` then `vnpu-tiny-mlp`. That screen name is only the demo label; the QEMU device and the raw driver log still say `vnpu-pci`. Each section is `vid/did` (`1234/8020` or `1234/8030`), `PROBE PASS`, a `ready contract=` line, four task lines (NOP, `INT8_DOT [1,2,3,4] dot [1,1,1,1] = 10`, `RELU [ff,00,02,fd] -> [00,00,02,00]`, `MATMUL_4X4 identity * [1..16] = [1..16]`), then either `MSI vector=256 attached desc_len=32` or `completion poll`, then `SHUTDOWN PASS` and `TEST PASSED`. The raw log (`--print-log`) still has `UNSUPPORTED ENOTSUP NO-MMIO PASS`, `H20 DESCRIPTOR MSI PASS`, `TINY POLL PASS`, three cancel-recovery cases (`vnpu-pci: RECOVERY PASS reason=timeout` and `reason=unblock` (or `close`, depending on which the kernel delivers first), then `H20 TIMEOUT RECOVERY PASS`, `H20 UNBLOCK RECOVERY PASS`, `H20 CLIENT-DEATH RECOVERY PASS`, `H20 RECOVERY ALL PASS`), and two `VNPU CLIENT PASS` lines (`caps=0xf`, `status=0x1`). The command then prints `Ran 13 tests ... OK`. The script fails if those guest markers are missing, so a skipped run cannot pass.
 
 ### Change something and watch (about 5 minutes)
 

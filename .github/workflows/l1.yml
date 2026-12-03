@@ -1,0 +1,19 @@
+name: L1 generator checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  l1:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python3 scripts/check_public_repo.py
+      - run: scripts/run_demo.sh

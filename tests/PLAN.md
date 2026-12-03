@@ -33,7 +33,7 @@ python3 tests/generator/test_schema.py
 
 The shipped suites contain 7 header tests (`test_headers.py`) and 65 schema/generator tests (`test_schema.py`), 72 in total. The schema suite also pins the recipe step-order rules (a completion step after START, exactly one `read_result status` after the completion, `write_descriptor`→START→`wait_irq` for descriptor chips, `wait_irq` naming every IRQ bit) and the Resource Manager's cancel-recovery contract.
 
-These tests are authored independently from generated output. They pin expected offsets, masks, opcodes, backend rows, IDs, the shell/model split (the shell carries hooks and no kernel code), and error cases. A few fixtures deliberately use pre-split names (`vnpu_pci.c`, `hw_defs.h`, `drv_defs.h`) to prove that those files are cleaned up or rejected. If an intentional contract change breaks a golden expectation, inspect the generated difference and update the expectation deliberately.
+These tests are authored independently from generated output. They pin expected offsets, masks, backend rows, the shell/model split (the shell carries hooks and no kernel code), and error cases. Opcode numbers and `tiny_mlp` hardware contract IDs are read from the live spec so Codelab Part B (changing `OP_INT8_DOT_PRODUCT`) does not fail L1. A few fixtures deliberately use pre-split names (`vnpu_pci.c`, `hw_defs.h`, `drv_defs.h`) to prove that those files are cleaned up or rejected. If an intentional layout or `h20_lite` contract change breaks a golden expectation, inspect the generated difference and update the expectation deliberately.
 
 This boundary cannot prove that the QEMU device, generated shell plus handwritten model, behaves correctly at runtime.
 

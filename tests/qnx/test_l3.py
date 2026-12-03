@@ -28,7 +28,16 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 WORKSPACE = ROOT.parent
-SDP = Path(os.environ.get("QNX_SDP") or WORKSPACE / "qnxsdp-8.0.6")
+
+
+def _sdp_root() -> Path:
+    raw = os.environ.get("QNX_SDP")
+    if raw:
+        return Path(raw).expanduser().resolve()
+    return (WORKSPACE / "qnxsdp-8.0.6").resolve()
+
+
+SDP = _sdp_root()
 QEMU_DEFAULT = WORKSPACE / "qemu-8.2.2" / "build" / "qemu-system-x86_64"
 IMAGE = ROOT / "qnx" / "image"
 IFS = IMAGE / "qnx800.ifs"
@@ -131,7 +140,7 @@ def print_guest_log(log: str) -> None:
 
 def qemu_bin() -> Path:
     env = os.environ.get("QEMU")
-    p = Path(env) if env else QEMU_DEFAULT
+    p = Path(env).expanduser().resolve() if env else QEMU_DEFAULT
     if not p.is_file():
         raise FileNotFoundError(f"QEMU not found: {p}")
     return p
@@ -482,6 +491,18 @@ class TestQnxGuest(unittest.TestCase):
 
 
 class TestDemoMarkers(unittest.TestCase):
+    def test_sdp_relative_env_resolves_absolute(self):
+        prev = os.environ.get("QNX_SDP")
+        try:
+            os.environ["QNX_SDP"] = "../qnxsdp-8.0.6"
+            path = _sdp_root()
+            self.assertTrue(path.is_absolute(), path)
+        finally:
+            if prev is None:
+                os.environ.pop("QNX_SDP", None)
+            else:
+                os.environ["QNX_SDP"] = prev
+
     def test_two_chip_sections_in_lifecycle_order(self):
         log = "\n".join([
             "=== Welcome to QNX 8.0 Virtual NPU Testbed ===",
